@@ -1,0 +1,165 @@
+@import "tailwindcss";
+
+@theme {
+  --color-inverse-surface: #313030;
+  --color-surface-variant: #e5e2e1;
+  --color-on-tertiary: #ffffff;
+  --color-on-error: #ffffff;
+  --color-on-tertiary-container: #fffbff;
+  --color-on-primary-fixed-variant: #930005;
+  --color-tertiary: #894d00;
+  --color-on-secondary-container: #745c00;
+  --color-primary-fixed-dim: #ffb4aa;
+  --color-tertiary-container: #ac6300;
+  --color-tertiary-fixed-dim: #ffb874;
+  --color-on-primary-container: #fffbff;
+  --color-surface-container: #f0edec;
+  --color-error-container: #ffdad6;
+  --color-primary: #bc000a;
+  --color-secondary-fixed: #ffe088;
+  --color-outline-variant: #e7bdb7;
+  --color-on-tertiary-fixed: #2d1600;
+  --color-tertiary-fixed: #ffdcbf;
+  --color-on-secondary-fixed: #241a00;
+  --color-on-error-container: #93000a;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface: #fcf9f8;
+  --color-on-surface-variant: #5d3f3b;
+  --color-secondary-fixed-dim: #e9c349;
+  --color-secondary: #735c00;
+  --color-surface-container-low: #f6f3f2;
+  --color-on-secondary: #ffffff;
+  --color-primary-container: #e2241f;
+  --color-on-primary: #ffffff;
+  --color-inverse-on-surface: #f3f0ef;
+  --color-surface-dim: #dcd9d9;
+  --color-surface-container-high: #ebe7e7;
+  --color-outline: #926f6a;
+  --color-primary-fixed: #ffdad5;
+  --color-inverse-primary: #ffb4aa;
+  --color-surface-container-highest: #e5e2e1;
+  --color-on-background: #1c1b1b;
+  --color-on-tertiary-fixed-variant: #6a3b00;
+  --color-on-secondary-fixed-variant: #574500;
+  --color-secondary-container: #fed65b;
+  --color-background: #fcf9f8;
+  --color-surface-bright: #fcf9f8;
+  --color-surface-tint: #c0000a;
+  --color-error: #ba1a1a;
+  --color-on-surface: #1c1b1b;
+  --color-on-primary-fixed: #410001;
+
+  --font-serif: "Playfair Display", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-headline-xl: "Playfair Display", Georgia, serif;
+  --font-headline-lg: "Playfair Display", Georgia, serif;
+  --font-headline-md: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-body-lg: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-body-md: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-body-sm: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-label-lg: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-label-md: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-label-sm: "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+@layer base {
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background-color: #fcf9f8;
+    color: #1c1b1b;
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.text-headline-xl {
+  font-size: 40px;
+  line-height: 48px;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+
+.text-headline-lg {
+  font-size: 30px;
+  line-height: 36px;
+  letter-spacing: -0.01em;
+  font-weight: 600;
+}
+
+.text-headline-md {
+  font-size: 20px;
+  line-height: 26px;
+  letter-spacing: -0.01em;
+  font-weight: 700;
+}
+
+.text-body-lg {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 400;
+}
+
+.text-body-md {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+}
+
+.text-body-sm {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+}
+
+.text-label-lg {
+  font-size: 14px;
+  line-height: 18px;
+  letter-spacing: 0.02em;
+  font-weight: 600;
+}
+
+.text-label-md {
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.04em;
+  font-weight: 700;
+}
+
+.text-label-sm {
+  font-size: 10px;
+  line-height: 12px;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.material-symbols-outlined {
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+  user-select: none;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(146, 111, 106, 0.25);
+  border-radius: 9999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

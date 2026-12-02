@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html class="h-full" lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta content="width=device-width, initial-scale=1.0" name="viewport">
+  <meta content="desktop_tab" name="shell-type">
+  <title>1. Home Dual Hub — Duality</title>
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script id="tailwind-config">tailwind.config = {
+  darkMode: "class",
+  theme: {
+    extend: {
+      "colors": {
+        "inverse-surface": "#313030",
+        "surface-variant": "#e5e2e1",
+        "on-tertiary": "#ffffff",
+        "on-error": "#ffffff",
+        "on-tertiary-container": "#fffbff",
+        "on-primary-fixed-variant": "#930005",
+        "tertiary": "#894d00",
+        "on-secondary-container": "#745c00",
+        "primary-fixed-dim": "#ffb4aa",
+        "tertiary-container": "#ac6300",
+        "tertiary-fixed-dim": "#ffb874",
+        "on-primary-container": "#fffbff",
+        "surface-container": "#f0edec",
+        "error-container": "#ffdad6",
+        "primary": "#bc000a",
+        "secondary-fixed": "#ffe088",
+        "outline-variant": "#e7bdb7",
+        "on-tertiary-fixed": "#2d1600",
+        "tertiary-fixed": "#ffdcbf",
+        "on-secondary-fixed": "#241a00",
+        "on-error-container": "#93000a",
+        "surface-container-lowest": "#ffffff",
+        "surface": "#fcf9f8",
+        "on-surface-variant": "#5d3f3b",
+        "secondary-fixed-dim": "#e9c349",
+        "secondary": "#735c00",
+        "surface-container-low": "#f6f3f2",
+        "on-secondary": "#ffffff",
+        "primary-container": "#e2241f",
+        "on-primary": "#ffffff",
+        "inverse-on-surface": "#f3f0ef",
+        "surface-dim": "#dcd9d9",
+        "surface-container-high": "#ebe7e7",
+        "outline": "#926f6a",
+        "primary-fixed": "#ffdad5",
+        "inverse-primary": "#ffb4aa",
+        "surface-container-highest": "#e5e2e1",
+        "on-background": "#1c1b1b",
+        "on-tertiary-fixed-variant": "#6a3b00",
+        "on-secondary-fixed-variant": "#574500",
+        "secondary-container": "#fed65b",
+        "background": "#fcf9f8",
+        "surface-bright": "#fcf9f8",
+        "surface-tint": "#c0000a",
+        "error": "#ba1a1a",
+        "on-surface": "#1c1b1b",
+        "on-primary-fixed": "#410001"
+      },
+      "borderRadius": {
+        "DEFAULT": "1rem",
+        "lg": "2rem",
+        "xl": "3rem",
+        "full": "9999px"
+      },
+      "spacing": {
+        "space-sm": "0.5rem",
+        "space-xs": "0.25rem",
+        "gutter": "1rem",
+        "space-lg": "1.5rem",
+        "space-xl": "2.5rem",
+        "margin-mobile": "1rem",
+        "space-md": "1rem",
+        "margin": "1.5rem",
+        "gutter-mobile": "0.75rem"
+      },
+      "fontFamily": {
+        "headline-lg": ["Playfair Display"],
+        "headline-xl-mobile": ["Playfair Display"],
+        "label-sm": ["Plus Jakarta Sans"],
+        "label-lg": ["Plus Jakarta Sans"],
+        "body-sm": ["Plus Jakarta Sans"],
+        "headline-md": ["Plus Jakarta Sans"],
+        "label-md": ["Plus Jakarta Sans"],
+        "headline-xl": ["Playfair Display"],
+        "headline-lg-mobile": ["Playfair Display"],
+        "body-md": ["Plus Jakarta Sans"],
+        "body-lg": ["Plus Jakarta Sans"]
+      },
+      "fontSize": {
+        "headline-lg": ["30px", {"lineHeight": "36px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+        "headline-xl-mobile": ["32px", {"lineHeight": "38px", "letterSpacing": "-0.01em", "fontWeight": "700"}],
+        "label-sm": ["10px", {"lineHeight": "12px", "letterSpacing": "0.08em", "fontWeight": "700"}],
+        "label-lg": ["14px", {"lineHeight": "18px", "letterSpacing": "0.02em", "fontWeight": "600"}],
+        "body-sm": ["12px", {"lineHeight": "16px", "fontWeight": "400"}],
+        "headline-md": ["20px", {"lineHeight": "26px", "letterSpacing": "-0.01em", "fontWeight": "700"}],
+        "label-md": ["12px", {"lineHeight": "16px", "letterSpacing": "0.04em", "fontWeight": "700"}],
+        "headline-xl": ["40px", {"lineHeight": "48px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+        "headline-lg-mobile": ["24px", {"lineHeight": "30px", "letterSpacing": "0em", "fontWeight": "600"}],
+        "body-md": ["14px", {"lineHeight": "20px", "fontWeight": "400"}],
+        "body-lg": ["16px", {"lineHeight": "24px", "fontWeight": "400"}]
+      }
+    }
+  }
+}</script>
+  <style>
+    @layer base {
+      html, body { margin: 0; padding: 0; min-height: 100%; }
+      body { -webkit-tap-highlight-color: transparent; }
+      main > :first-child { margin-top: 0 !important; }
+      main > :last-child { margin-bottom: 0 !important; }
+    }
+    ::-webkit-scrollbar { display: none; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body-md text-body-md antialiased flex flex-col min-h-screen">
+  <!-- Desktop Sticky Top Navigation Bar -->
+  <header class="sticky top-0 inset-x-0 z-50 bg-surface/95 backdrop-blur-xl shadow-[0_1px_12px_rgba(0,0,0,0.05)]">
+    <div class="max-w-7xl mx-auto px-8 h-20 flex items-center justify-between gap-4">
+      <!-- Brand + Primary Navigation -->
+      <div class="flex items-center gap-5 shrink-0">
+        <a href="#" class="flex items-center gap-2.5 shrink-0">
+          <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-inverse-surface flex items-center justify-center text-secondary-fixed shadow-sm">
+            <span class="material-symbols-outlined text-[18px]">contrast</span>
+          </div>
+          <span class="font-headline-lg text-[22px] tracking-tight text-on-surface font-bold">DUALITY</span>
+        </a>
+        <nav class="flex items-center gap-1 shrink-0" aria-label="Navegación principal">
+          <a aria-current="page" class="px-3 py-1.5 rounded-full bg-primary/10 text-primary font-label-lg text-label-lg font-bold flex items-center gap-1.5 transition-colors shrink-0" data-path="inicio" href="#">
+            <span class="material-symbols-outlined text-[18px]">storefront</span>
+            <span>Inicio</span>
+          </a>
+          <a class="px-3 py-1.5 rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low font-label-lg text-label-lg flex items-center gap-1.5 transition-colors shrink-0" data-path="explorar" href="#">
+            <span class="material-symbols-outlined text-[18px]">explore</span>
+            <span>Explorar</span>
+          </a>
+          <a class="px-3 py-1.5 rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low font-label-lg text-label-lg flex items-center gap-1.5 transition-colors shrink-0" data-path="boutique" href="#">
+            <span class="material-symbols-outlined text-[18px]">workspace_premium</span>
+            <span>Boutique</span>
+          </a>
+          <a class="px-3 py-1.5 rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low font-label-lg text-label-lg flex items-center gap-1.5 transition-colors shrink-0" data-path="perfil" href="#">
+            <span class="material-symbols-outlined text-[18px]">person</span>
+            <span>Perfil</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Search + Universe Switcher -->
+      <div class="flex items-center gap-3 shrink-0">
+        <div class="w-64 flex items-center h-10 px-3.5 rounded-full bg-surface-container-low">
+          <span class="material-symbols-outlined text-outline text-[18px] mr-2">search</span>
+          <input type="text" placeholder="Buscar en Duality..." class="w-full min-w-0 bg-transparent font-body-sm text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded">
+          <button aria-label="Búsqueda por voz" class="w-7 h-7 flex items-center justify-center text-on-surface-variant hover:text-primary shrink-0">
+            <span class="material-symbols-outlined text-[18px]">mic</span>
+          </button>
+          <button aria-label="Escanear código" class="w-7 h-7 flex items-center justify-center text-on-surface-variant hover:text-primary shrink-0">
+            <span class="material-symbols-outlined text-[18px]">qr_code_scanner</span>
+          </button>
+        </div>
+
+        <div class="inline-flex p-1 rounded-full bg-surface-container-high shadow-inner shrink-0">
+          <button class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary text-on-primary font-label-sm text-label-sm uppercase transition-all shadow-[0_2px_8px_rgba(188,0,10,0.25)]" type="button">
+            <span class="material-symbols-outlined text-[14px]">bolt</span>
+            <span>FLASH</span>
+          </button>
+          <button class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm uppercase transition-all" type="button">
+            <span class="material-symbols-outlined text-[14px]">diamond</span>
+            <span>VAULT</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Utility Actions -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <button aria-label="Notificaciones" class="w-10 h-10 flex items-center justify-center rounded-full bg-surface-container-low text-on-surface-variant hover:text-primary transition-colors">
+          <span class="material-symbols-outlined text-[20px]">notifications</span>
+        </button>
+        <a aria-label="Bolsa" class="relative w-10 h-10 flex items-center justify-center rounded-full bg-surface-container-low text-on-surface-variant hover:text-primary transition-colors" data-path="bolsa" href="#">
+          <span class="material-symbols-outlined text-[20px]">shopping_bag</span>
+          <span class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-on-primary font-label-sm text-[10px] flex items-center justify-center leading-none font-bold">3</span>
+        </a>
+        <a class="w-10 h-10 flex items-center justify-center" data-path="perfil" href="#">
+          <img alt="Profile" class="w-9 h-9 rounded-full object-cover ring-2 ring-surface-container-high" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAKDMLF_BKU7Mz-By7tvppLqubeRXlPGA5ctP-9rQr1BY4cGT9RUhMcJh1ZQcUKR_MtdWGseM2_DjtHjMsLcMk7zxtPRsr9dCVoynOrx7khpjAsPDdFpUmV82mvguPklvnbi2xlXRdYYg4LD_hNcU70GO8LUznL9kJevoySMekZfPbfSQWoq2SJaXERnbnWoUYCnmS-jJXH3VyANDnO792GaWEA3mnIVulM7bUQWfA">
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 w-full bg-surface">
+    <div class="max-w-7xl mx-auto px-8 py-8 flex flex-col gap-10">
+      <!-- Top Row: Dual Hub Controller + Live Ticker -->
+      <div class="flex items-center justify-between gap-6">
+        <div class="bg-surface-container-high p-1.5 rounded-full inline-flex items-center shadow-sm">
+          <button class="flex items-center justify-center gap-2 py-2.5 px-6 rounded-full bg-primary text-on-primary font-label-md text-label-md tracking-wider uppercase shadow-md transition-all active:scale-95" id="hub-toggle-floor" type="button">
+            <span class="material-symbols-outlined text-[18px]">bolt</span>
+            <span>The Floor (-80%)</span>
+          </button>
+          <button class="flex items-center justify-center gap-2 py-2.5 px-6 rounded-full text-on-surface-variant hover:text-on-surface font-label-md text-label-md tracking-wider uppercase transition-all active:scale-95" id="hub-toggle-vault" type="button">
+            <span class="material-symbols-outlined text-[18px] text-tertiary">diamond</span>
+            <span>The Vault (Privé)</span>
+          </button>
+        </div>
+
+        <div class="bg-primary/10 px-5 py-2.5 rounded-full flex items-center gap-4 text-on-surface-variant">
+          <div class="flex items-center gap-2 text-primary">
+            <span class="material-symbols-outlined text-[18px] animate-spin">refresh</span>
+            <span class="font-label-md text-label-md uppercase font-bold">VENTA FLASH EN VIVO</span>
+          </div>
+          <div class="flex items-center gap-1 font-label-md text-label-md font-bold text-on-surface">
+            <span class="bg-primary text-on-primary px-2 py-0.5 rounded" id="timer-hours">03</span>:
+            <span class="bg-primary text-on-primary px-2 py-0.5 rounded" id="timer-minutes">42</span>:
+            <span class="bg-primary text-on-primary px-2 py-0.5 rounded" id="timer-seconds">15</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- BANNER HERO 'DOBLE UNIVERSO' (Split Dimension Showcase) -->
+      <section>
+        <div class="relative w-full rounded-2xl overflow-hidden shadow-xl bg-inverse-surface text-inverse-on-surface">
+          <div class="grid grid-cols-2 min-h-[340px]">
+            <!-- Left: Bargain World -->
+            <div class="relative p-10 flex flex-col justify-between bg-gradient-to-br from-primary-container/95 via-primary/85 to-tertiary-container/75 text-on-primary overflow-hidden">
+              <div class="absolute -right-6 -bottom-6 opacity-15 pointer-events-none">
+                <span class="material-symbols-outlined text-[220px]">local_fire_department</span>
+              </div>
+              <div class="relative z-10 flex flex-col items-start gap-2.5 max-w-md">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label-md text-label-md uppercase font-bold tracking-wider shadow-sm animate-pulse">
+                  <span class="material-symbols-outlined text-[14px]">flash_on</span>
+                  70% OFF
+                </span>
+                <h1 class="font-headline-xl text-headline-xl leading-tight font-bold mt-1">FLASH FLOOR</h1>
+                <p class="font-body-lg text-body-lg opacity-95">Mystery Boxes de $2.99 y gadgets virales por tiempo récord.</p>
+              </div>
+              <div class="relative z-10 pt-6 flex items-end justify-between gap-6">
+                <div class="flex-1">
+                  <div class="flex items-center justify-between text-body-sm font-label-md mb-1.5 opacity-95">
+                    <span>Stock relámpago</span>
+                    <span class="font-bold text-secondary-fixed">87% vendido</span>
+                  </div>
+                  <div class="w-full bg-surface-container-highest/40 h-2.5 rounded-full overflow-hidden">
+                    <div class="bg-secondary-fixed h-full rounded-full w-[87%]"></div>
+                  </div>
+                </div>
+                <button class="py-2.5 px-6 bg-on-primary text-primary font-label-md text-label-md uppercase font-bold rounded-xl shadow hover:opacity-95 active:scale-95 transition-all flex items-center gap-1.5 shrink-0">
+                  <span>Arrasar</span>
+                  <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Right: Vault Luxury World -->
+            <div class="relative p-10 flex flex-col justify-between bg-gradient-to-tl from-inverse-surface via-surface-container-highest/15 to-inverse-surface text-inverse-on-surface overflow-hidden">
+              <div class="absolute -right-8 -top-8 opacity-10 pointer-events-none text-secondary-fixed">
+                <span class="material-symbols-outlined text-[240px]">shield</span>
+              </div>
+              <div class="relative z-10 flex flex-col items-start gap-2.5 max-w-md">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-highest/20 text-secondary-fixed font-label-md text-label-md uppercase tracking-widest font-semibold backdrop-blur-md">
+                  <span class="material-symbols-outlined text-[14px]">token</span>
+                  Web3 Vault
+                </span>
+                <h2 class="font-headline-xl text-headline-xl font-serif italic text-secondary-fixed leading-tight mt-1">CURATED LUXE</h2>
+                <p class="font-body-lg text-body-lg text-surface-container opacity-90">Piezas de alta costura autenticadas con pasaporte digital NFT.</p>
+              </div>
+              <div class="relative z-10 pt-6 flex items-center justify-between gap-6">
+                <div class="flex items-center gap-2 text-secondary-fixed font-label-md text-label-md">
+                  <span class="material-symbols-outlined text-[18px]">verified</span>
+                  <span>100% Cripto-Garantía</span>
+                </div>
+                <button class="py-2.5 px-6 bg-secondary-fixed text-on-secondary-fixed font-label-md text-label-md uppercase font-bold rounded-xl shadow hover:bg-secondary-fixed-dim active:scale-95 transition-all flex items-center gap-1.5 shrink-0">
+                  <span>Explorar</span>
+                  <span class="material-symbols-outlined text-[16px]">lock_open</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Split Emblem Center Badge -->
+          <div class="absolute inset-y-0 left-1/2 -translate-x-1/2 flex items-center justify-center pointer-events-none">
+            <div class="w-12 h-12 rounded-full bg-surface-container-lowest text-primary shadow-2xl flex items-center justify-center">
+              <span class="material-symbols-outlined text-[24px]">swap_horiz</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECCIÓN 1: OFERTAS FLASH DEL DÍA (THE FLOOR) -->
+      <section>
+        <div class="flex items-center justify-between mb-5">
+          <div class="flex items-center gap-3">
+            <div class="w-2.5 h-8 rounded-full bg-primary"></div>
+            <div>
+              <h2 class="font-headline-lg text-headline-lg tracking-tight">Gangas Relámpago</h2>
+              <p class="font-body-md text-body-md text-on-surface-variant">Liquidaciones extremas con stock limitado</p>
+            </div>
+          </div>
+          <a class="font-label-lg text-label-lg text-primary font-bold flex items-center gap-1 hover:underline" href="#">
+            <span>Ver todas</span>
+            <span class="material-symbols-outlined text-[20px]">chevron_right</span>
+          </a>
+        </div>
+
+        <div class="grid grid-cols-3 gap-6">
+          <!-- Item 1: Mini Earbuds -->
+          <div class="bg-surface-container-low rounded-2xl p-4 flex flex-col justify-between shadow-sm relative group">
+            <span class="absolute top-4 left-4 z-10 px-2.5 py-1 rounded-full bg-primary text-on-primary font-label-sm text-label-sm font-bold shadow">-80%</span>
+            <span class="absolute top-4 right-4 z-10 px-2 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm font-bold">Quedan 4</span>
+            <div class="w-full h-56 rounded-xl overflow-hidden bg-surface-container relative mb-3">
+              <img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Futuristic neon yellow miniature true-wireless earbuds in a transparent magnetic charging case on dynamic warm orange floor with high contrast studio spotlight product photography." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBHaYWbaAWKTR0GyQ07-vrGIl-DzVsZMzllB_aCGWTpFV6pj-vaQ4KovQkHL02Pwr6vCRv2NzdrlZOvr_suR2CGTIGux8pullVxJ5ZHcbUC8cQO_5ge40wk22P7ZHSA8AH015MSu-oY8rkzR3KTh-vGPTIDVJ30q8xmr7yyhPiHTlew6xlFdyxfldrjuK5lOiTiah_qdVauJlpvcy2FFKuK7Ermg2_7eMcHiE2OQ44">
+            </div>
+            <div>
+              <span class="font-label-sm text-label-sm text-outline uppercase font-semibold">Tech Gadget</span>
+              <h4 class="font-label-lg text-label-lg text-on-surface font-bold mt-0.5">Mini Buds TWS Pro</h4>
+              <div class="flex items-baseline gap-2 my-2">
+                <span class="font-headline-lg text-headline-lg font-bold text-primary">$4.50</span>
+                <span class="font-body-md text-body-md text-outline line-through">$22.99</span>
+              </div>
+              <div class="w-full bg-surface-container-highest h-2 rounded-full overflow-hidden mb-3">
+                <div class="bg-primary h-full rounded-full w-[92%]"></div>
+              </div>
+              <button class="w-full py-2.5 rounded-full bg-primary text-on-primary font-label-md text-label-md font-bold uppercase flex items-center justify-center gap-1.5 shadow-sm hover:bg-primary-container active:scale-95 transition-all">
+                <span class="material-symbols-outlined text-[18px]">add_shopping_cart</span>
+                <span>Añadir</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Item 2: Smart Ring Viral -->
+          <div class="bg-surface-container-low rounded-2xl p-4 flex flex-col justify-between shadow-sm relative group">
+            <span class="absolute top-4 left-4 z-10 px-2.5 py-1 rounded-full bg-primary text-on-primary font-label-sm text-label-sm font-bold shadow">-88%</span>
+            <div class="w-full h-56 rounded-xl overflow-hidden bg-surface-container relative mb-3">
+              <img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Titanium smart fitness tracking ring glowing with cyan LED accent placed on sleek reflective pedestal with warm studio background lighting product shot." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCgprqofpHRE5OUWMrTclF9gWiyKwEHP300xmbecBbgtFm22f69FEvG9fr0CsWmmCRejWVWieezG2wtDAd_GcOJVFh3LG_TKR-0dITEIWPBbAmLSWTRXFUlDm5MHVIc9SMGf-pIBjq7j7QyU8QqEVBRqvH-wpdAygnioWjFtQ02hR0Ccf7HifN8zPDY__XdB2TkEZSj3uOg5v7ZIYsTBrw9jktABg8JY_1NCErDTUQ">
+            </div>
+            <div>
+              <span class="font-label-sm text-label-sm text-outline uppercase font-semibold">Wearable</span>
+              <h4 class="font-label-lg text-label-lg text-on-surface font-bold mt-0.5">Anillo Smart Track Pulse</h4>
+              <div class="flex items-baseline gap-2 my-2">
+                <span class="font-headline-lg text-headline-lg font-bold text-primary">$1.99</span>
+                <span class="font-body-md text-body-md text-outline line-through">$18.00</span>
+              </div>
+              <div class="w-full bg-surface-container-highest h-2 rounded-full overflow-hidden mb-3">
+                <div class="bg-tertiary h-full rounded-full w-[80%]"></div>
+              </div>
+              <button class="w-full py-2.5 rounded-full bg-primary text-on-primary font-label-md text-label-md font-bold uppercase flex items-center justify-center gap-1.5 shadow-sm hover:bg-primary-container active:scale-95 transition-all">
+                <span class="material-symbols-outlined text-[18px]">add_shopping_cart</span>
+                <span>Añadir</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Item 3: Street Crossbody Bag -->
+          <div class="bg-surface-container-low rounded-2xl p-4 flex flex-col justify-between shadow-sm relative group">
+            <span class="absolute top-4 left-4 z-10 px-2.5 py-1 rounded-full bg-primary text-on-primary font-label-sm text-label-sm font-bold shadow">-65%</span>
+            <span class="absolute top-4 right-4 z-10 px-2 py-1 rounded-full bg-primary-fixed text-on-primary-fixed-variant font-label-sm text-label-sm font-bold">Top Viral</span>
+            <div class="w-full h-56 rounded-xl overflow-hidden bg-surface-container relative mb-3">
+              <img class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" data-alt="Matte black waterproof technical streetwear chest sling bag with orange bungee cords and tactical clip fasteners minimalist studio showcase." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBU21vEdVEhPFgR_bhQLD1xIPswCEeTpO3Ay9aelm8UPowxQVqwcu8Aji0fPdgYFVig-_FT7S0VtHH5EpVWwpASJKb1doqz83vQ-elNctiRit3eu6DZHvKh_HCfzy0JfYhkVeYJY2EJbHsNh6wLkq-lcp5U_WfiiQYmJwUs0JYxnaybRvfdSYBm2TZS6iF1nydzJGBOxeo8ATer5Il2_tWGsSMM4b2YpXhHxYM4Koo">
+            </div>
+            <div>
+              <span class="font-label-sm text-label-sm text-outline uppercase font-semibold">Streetwear</span>
+              <h4 class="font-label-lg text-label-lg text-on-surface font-bold mt-0.5">Riñonera Cross Tech</h4>
+              <div class="flex items-baseline gap-2 my-2">
+                <span class="font-headline-lg text-headline-lg font-bold text-primary">$5.80</span>
+                <span class="font-body-md text-body-md text-outline line-through">$16.50</span>
+              </div>
+              <div class="w-full bg-surface-container-highest h-2 rounded-full overflow-hidden mb-3">
+                <div class="bg-primary h-full rounded-full w-[95%]"></div>
+              </div>
+              <button class="w-full py-2.5 rounded-full bg-primary text-on-primary font-label-md text-label-md font-bold uppercase flex items-center justify-center gap-1.5 shadow-sm hover:bg-primary-container active:scale-95 transition-all">
+                <span class="material-symbols-outlined text-[18px]">add_shopping_cart</span>
+                <span>Añadir</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECCIÓN 2: PRIVATE LUXURY VAULT (CARD VIP) -->
+      <section>
+        <div class="relative w-full rounded-2xl bg-inverse-surface text-inverse-on-surface p-8 shadow-xl overflow-hidden">
+          <div class="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-secondary-fixed/10 blur-3xl pointer-events-none"></div>
+          <div class="absolute left-1/3 -bottom-16 w-56 h-56 rounded-full bg-tertiary/20 blur-2xl pointer-events-none"></div>
+
+          <div class="relative z-10 grid grid-cols-12 gap-8 items-center">
+            <div class="col-span-6 flex flex-col gap-4">
+              <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-full bg-surface-container-highest/20 flex items-center justify-center text-secondary-fixed">
+                  <span class="material-symbols-outlined text-[24px]">workspace_premium</span>
+                </div>
+                <div>
+                  <span class="font-label-sm text-label-sm uppercase tracking-widest text-secondary-fixed block">SALÓN PRIVADO</span>
+                  <h3 class="font-headline-lg text-headline-lg font-serif italic text-inverse-on-surface">The Vault Sanctuary</h3>
+                </div>
+                <span class="ml-2 px-3 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm font-bold uppercase tracking-wider shadow">Nivel Gold</span>
+              </div>
+              <p class="font-body-lg text-body-lg text-surface-variant/90 leading-relaxed">
+                Venta curada con 18 piezas de archivo: relojería suiza independiente, marroquinería toscana y perfumería nicho numerada.
+              </p>
+              <div class="flex items-center gap-3 pt-1">
+                <button class="py-3 px-6 bg-gradient-to-r from-secondary-fixed to-secondary-fixed-dim text-on-secondary-fixed font-label-md text-label-md uppercase tracking-wider font-bold rounded-xl shadow transition-transform active:scale-95 flex items-center gap-2">
+                  <span class="material-symbols-outlined text-[18px]">key</span>
+                  <span>Desbloquear Bóveda</span>
+                </button>
+                <button aria-label="Ver certificado" class="w-12 h-12 rounded-xl bg-surface-container-highest/20 text-secondary-fixed flex items-center justify-center backdrop-blur-sm hover:bg-surface-container-highest/30 active:scale-95 transition-all">
+                  <span class="material-symbols-outlined text-[22px]">verified_user</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="col-span-6 grid grid-cols-3 gap-4">
+              <div class="bg-surface-container-highest/15 rounded-xl p-5 text-center backdrop-blur-sm flex flex-col items-center gap-1.5">
+                <span class="material-symbols-outlined text-secondary-fixed text-[28px]">watch</span>
+                <span class="font-label-sm text-label-sm text-surface-variant uppercase mt-1">Audemars</span>
+                <span class="font-label-lg text-label-lg text-inverse-on-surface font-semibold">1 de 1</span>
+              </div>
+              <div class="bg-surface-container-highest/15 rounded-xl p-5 text-center backdrop-blur-sm flex flex-col items-center gap-1.5">
+                <span class="material-symbols-outlined text-secondary-fixed text-[28px]">shopping_basket</span>
+                <span class="font-label-sm text-label-sm text-surface-variant uppercase mt-1">Birkin 30</span>
+                <span class="font-label-lg text-label-lg text-inverse-on-surface font-semibold">Archival</span>
+              </div>
+              <div class="bg-surface-container-highest/15 rounded-xl p-5 text-center backdrop-blur-sm flex flex-col items-center gap-1.5">
+                <span class="material-symbols-outlined text-secondary-fixed text-[28px]">science</span>
+                <span class="font-label-sm text-label-sm text-surface-variant uppercase mt-1">Extrait 50ml</span>
+                <span class="font-label-lg text-label-lg text-inverse-on-surface font-semibold">Oud Royale</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECCIÓN 3: DUALITY COMBOS (HIGH-LOW MIX & MATCH) -->
+      <section>
+        <div class="flex items-center justify-between mb-5">
+          <div class="flex items-center gap-3">
+            <div class="w-2.5 h-8 rounded-full bg-tertiary"></div>
+            <div>
+              <h2 class="font-headline-lg text-headline-lg tracking-tight">Duality Combos</h2>
+              <p class="font-body-md text-body-md text-on-surface-variant">Lujo de pasarela + hallazgos virales inteligentes</p>
+            </div>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-label-md text-label-md font-bold">Trend #1</span>
+        </div>
+
+        <div class="bg-surface-container rounded-2xl p-6 shadow-sm">
+          <div class="flex items-center justify-between pb-4 mb-4">
+            <span class="font-headline-lg text-headline-lg font-serif italic text-on-surface">"The Berlin Minimalist"</span>
+            <span class="font-label-md text-label-md text-tertiary font-bold uppercase tracking-wider">Ahorro inteligente</span>
+          </div>
+
+          <div class="grid grid-cols-12 gap-6 items-center">
+            <div class="col-span-8 grid grid-cols-2 gap-4 relative">
+              <!-- High Element -->
+              <div class="bg-surface-container-lowest rounded-xl p-4 flex gap-4 items-center shadow-xs">
+                <div class="relative w-32 h-32 rounded-lg overflow-hidden bg-surface-container-low shrink-0">
+                  <span class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded bg-inverse-surface text-secondary-fixed font-label-sm text-[9px] uppercase font-bold z-10">VAULT LUXE</span>
+                  <img class="w-full h-full object-cover" data-alt="High luxury structured wool trench coat in charcoal black styled on an editorial high-fashion model against museum architectural stone background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAqYbuOJNewG90ElVm9uGbVrka-4KZwcUGKoG-87mawCZ-B8lm-OlQZ8z9WLkAXPoCwwDFz0L5lInVEU57IbxT7WjEcH0m9hC12X9Og8y0A-DjO9aiJp-duGCO864bVm4tMpGCQ-FVcRR6E9lWtlkr5zxda8IUpJvwUFAJyeTO5489Ww7X9VSdI_vOtcHWQOMU4yrctytLEHrOo5MFKytbHJc5unvmiFmm6YFPB9tY">
+                </div>
+                <div class="flex flex-col gap-1">
+                  <span class="font-label-sm text-label-sm text-outline uppercase font-semibold">Abrigo Archivo</span>
+                  <p class="font-label-lg text-label-lg font-bold text-on-surface">Overcoat Cashmere 100%</p>
+                  <span class="font-headline-md text-headline-md font-serif text-tertiary font-bold mt-1">$1,280</span>
+                </div>
+              </div>
+
+              <!-- Plus connector icon -->
+              <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-md z-10">
+                <span class="material-symbols-outlined text-[20px]">add</span>
+              </div>
+
+              <!-- Low Bargain Element -->
+              <div class="bg-surface-container-lowest rounded-xl p-4 flex gap-4 items-center shadow-xs">
+                <div class="relative w-32 h-32 rounded-lg overflow-hidden bg-surface-container-low shrink-0">
+                  <span class="absolute top-1.5 right-1.5 px-2 py-0.5 rounded bg-primary text-on-primary font-label-sm text-[9px] uppercase font-bold z-10">SMART FLOOR</span>
+                  <img class="w-full h-full object-cover" data-alt="Y2K silver chunky metallic chain sunglasses and silver hoop jewelry set displayed on minimalist pedestal warm editorial product lighting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC7ocjntdkCHZXoYf5wEPeWyV7MebpxJk5NioHbG6lDZWEB07ZGGkMGGDtjGK_4vC-cGvTTLGh81s9akZZ7PoFTPOvSkaLbJOlqAo4l5mUFfJUYUqaSUDb5pO3ZPPar9x2b2bl9rP_9lQZr8Uvxlw95lVkhpARmEuxB5jTQlYb9hSqPx7XNFSOC4CG0Hqe6RWEpVSprgag_OKRHDbMTlahnK_WlmQbY6IE844VtH_0">
+                </div>
+                <div class="flex flex-col gap-1">
+                  <span class="font-label-sm text-label-sm text-outline uppercase font-semibold">Complementos Viral</span>
+                  <p class="font-label-lg text-label-lg font-bold text-on-surface">Pack 3 Gafas Y2K + Cadena</p>
+                  <span class="font-headline-md text-headline-md font-bold text-primary mt-1">$4.90</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Combo Claim Banner -->
+            <div class="col-span-4 bg-surface-container-high rounded-xl p-5 flex flex-col justify-between gap-4 h-full">
+              <div class="flex flex-col">
+                <span class="font-label-md text-label-md text-outline uppercase">Total Look Completo</span>
+                <span class="font-headline-lg text-headline-lg font-bold text-on-surface mt-1">$1,284.90</span>
+              </div>
+              <button class="w-full py-3 px-5 rounded-xl bg-inverse-surface text-inverse-on-surface font-label-md text-label-md uppercase font-bold tracking-wider hover:opacity-95 active:scale-95 transition-all flex items-center justify-center gap-2 shadow">
+                <span>Comprar Set</span>
+                <span class="material-symbols-outlined text-[18px]">auto_awesome</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECCIÓN 4: FEED DE DESCUBRIMIENTOS DUAL (HYBRID STREAM) -->
+      <section>
+        <div class="flex items-center justify-between mb-5">
+          <div class="flex items-center gap-3">
+            <div class="w-2.5 h-8 rounded-full bg-secondary"></div>
+            <h2 class="font-headline-lg text-headline-lg tracking-tight">Descubrimientos Hoy</h2>
+          </div>
+          <div class="flex items-center gap-2">
+            <button class="px-4 py-1.5 rounded-full bg-surface-container-high text-on-surface font-label-md text-label-md font-semibold">Todos</button>
+            <button class="px-4 py-1.5 rounded-full text-on-surface-variant hover:bg-surface-container-low font-label-md text-label-md">Filtros</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-4 gap-5">
+          <!-- Card A: Super Ganga Tech -->
+          <div class="bg-surface-container-low rounded-2xl p-4 flex flex-col justify-between shadow-xs">
+            <div>
+              <div class="relative w-full h-48 rounded-xl overflow-hidden bg-surface-container mb-3">
+                <span class="absolute top-2 left-2 z-10 px-2.5 py-0.5 rounded-full bg-primary text-on-primary font-label-sm text-[10px] font-bold">SUPER GANGA</span>
+                <img class="w-full h-full object-cover" data-alt="RGB backlight magnetic fast-charging wireless desk phone stand in matte dark gray aluminum studio photography with vibrant red and cyan ambient reflections." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBwuFHJPuCE7C0tFghjvHhvnXE3slz_Jn0t1BvAtb_vOQliWES5Sv79N4UZpb3lc6okR64WfgLoyg0ItYWdcrNiCuRA8kPRxfj2Jiadf9N5XxWekm5vOOWot6wGm8bQ2uoAU6mxhDZpzYrqsbeccv2DQ51LGctgyywXTTNZWaXXe5KKHjMubNf_9QtL-mO2g5d137rCUlBM6g3h0TwwQqJtimYRTjwOASt0jFh0zIE">
+              </div>
+              <span class="inline-block px-2 py-0.5 rounded bg-surface-container-highest text-on-surface-variant font-label-sm text-[10px] uppercase font-bold mb-1.5">Envío Gratis</span>
+              <h4 class="font-label-lg text-label-lg text-on-surface font-semibold line-clamp-2">Soporte Carga Rápida Magnético Qi2</h4>
+            </div>
+            <div class="mt-3 pt-2 flex items-center justify-between">
+              <div>
+                <span class="font-headline-md text-headline-md font-bold text-primary">$3.20</span>
+                <span class="block font-body-sm text-body-sm text-outline line-through">$14.00</span>
+              </div>
+              <button aria-label="Añadir a la bolsa" class="w-10 h-10 rounded-full bg-primary text-on-primary flex items-center justify-center shadow hover:bg-primary-container active:scale-90 transition-all">
+                <span class="material-symbols-outlined text-[18px]">bolt</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Card B: Autenticado Vault (Lujo) -->
+          <div class="bg-surface-container-low rounded-2xl p-4 flex flex-col justify-between shadow-xs">
+            <div>
+              <div class="relative w-full h-48 rounded-xl overflow-hidden bg-surface-container mb-3">
+                <span class="absolute top-2 left-2 z-10 px-2.5 py-0.5 rounded-full bg-inverse-surface text-secondary-fixed font-label-sm text-[10px] uppercase font-bold tracking-wider">VAULT AUTH</span>
+                <img class="w-full h-full object-cover" data-alt="Vintage archival Swiss luxury gold automatic chronograph wristwatch resting on soft dark velvet with subtle warm champagne highlight reflections." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAg8WBQneVSYgq3luZHsaWsoKXLolY8GGbfioLeSgXLOkjnlIbmc8AIkoaAhHr0AZsRKyYNllIVdDobKAuMdi20OMV_hYOtx3UQfbDYh1ORX5Y3ApBzIZGm1AMvmcedotcbllIG3wFus35N3NlGvA5sRakUscQq8n12R2yE0Ld9jyBsq-GOG-Ovw1SWuK2Nv_tzJbMjmzxluy2LV47w4tMEyCHMvzqWhl-loSbLlAI">
+              </div>
+              <span class="inline-block px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed font-label-sm text-[10px] uppercase font-bold mb-1.5">Certificado Blockchain</span>
+              <h4 class="font-label-lg text-label-lg text-on-surface font-semibold line-clamp-2">Chronographe Suisse 1974</h4>
+            </div>
+            <div class="mt-3 pt-2 flex items-center justify-between">
+              <div>
+                <span class="font-headline-md text-headline-md font-serif text-tertiary font-bold">$3,450</span>
+                <span class="block font-body-sm text-body-sm text-outline">Garantía Vitalicia</span>
+              </div>
+              <button aria-label="Inspeccionar pieza" class="w-10 h-10 rounded-full bg-inverse-surface text-secondary-fixed flex items-center justify-center shadow active:scale-90 transition-transform">
+                <span class="material-symbols-outlined text-[18px]">diamond</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Card C: Ganga Streetwear -->
+          <div class="bg-surface-container-low rounded-2xl p-4 flex flex-col justify-between shadow-xs">
+            <div>
+              <div class="relative w-full h-48 rounded-xl overflow-hidden bg-surface-container mb-3">
+                <span class="absolute top-2 left-2 z-10 px-2.5 py-0.5 rounded-full bg-primary text-on-primary font-label-sm text-[10px] font-bold">-75% FLASH</span>
+                <img class="w-full h-full object-cover" data-alt="Vintage washed oversized graphic heavyweight cotton t-shirt flat lay on industrial concrete background with warm directional lighting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBpxWHkpAXtMPIOZa1ssxpU1kQO3sprAHyjZaxQlELd0qnRSDtxQtOZcpWP4Aeskq5LzCu1foEI879GvPY7uyJAShbQfSjHmmkv0942ql_Y7sZyehe2tUgXppqIiV2nNTWgXkIlzKAEVvDmIniqhwDe0MHOG1H9HiNjGBWVQloLINIntEbevOB3k7yG3KvEnxDSDEOQ830H1w8T34sRqlL995Ta3GYTMkIMPklWnvQ">
+              </div>
+              <span class="inline-block px-2 py-0.5 rounded bg-surface-container-highest text-on-surface-variant font-label-sm text-[10px] uppercase font-bold mb-1.5">Envío 24h</span>
+              <h4 class="font-label-lg text-label-lg text-on-surface font-semibold line-clamp-2">Camiseta Acid Wash Heavyweight</h4>
+            </div>
+            <div class="mt-3 pt-2 flex items-center justify-between">
+              <div>
+                <span class="font-headline-md text-headline-md font-bold text-primary">$6.40</span>
+                <span class="block font-body-sm text-body-sm text-outline line-through">$25.00</span>
+              </div>
+              <button aria-label="Añadir a la bolsa" class="w-10 h-10 rounded-full bg-primary text-on-primary flex items-center justify-center shadow hover:bg-primary-container active:scale-90 transition-all">
+                <span class="material-symbols-outlined text-[18px]">bolt</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Card D: Vault Perfume Niche -->
+          <div class="bg-surface-container-low rounded-2xl p-4 flex flex-col justify-between shadow-xs">
+            <div>
+              <div class="relative w-full h-48 rounded-xl overflow-hidden bg-surface-container mb-3">
+                <span class="absolute top-2 left-2 z-10 px-2.5 py-0.5 rounded-full bg-inverse-surface text-secondary-fixed font-label-sm text-[10px] uppercase font-bold tracking-wider">VAULT AUTH</span>
+                <img class="w-full h-full object-cover" data-alt="Heavy amber crystal niche perfume bottle with gold metallic engraved magnetic cap resting on dark obsidian stone with light caustic refractions." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCSqlTLWvluR2Z9Bon5gq3F86NuNjHM5ZqDWJBUOO_O9vIbSaa1SXLLRba8a9s04wQFHea7rmsDhxDThVUPnpBEKMz1bRxfmV1pQc5B9isTCG6y4VzdQat2CzjO6k5TUtn_83ezNQWfSxu-nfqke_FVT0zc0r-_yA-0tm7_qg28vUgsEqzyTl72EEO51PfqcCU3KHC-eJ7GDw7C8me1agKkjFsJcofOurR10LVjqyQ">
+              </div>
+              <span class="inline-block px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed font-label-sm text-[10px] uppercase font-bold mb-1.5">Nº 42 / 100</span>
+              <h4 class="font-label-lg text-label-lg text-on-surface font-semibold line-clamp-2">Oud Ambré Pure Extrait</h4>
+            </div>
+            <div class="mt-3 pt-2 flex items-center justify-between">
+              <div>
+                <span class="font-headline-md text-headline-md font-serif text-tertiary font-bold">$290</span>
+                <span class="block font-body-sm text-body-sm text-outline">50ml Concentrado</span>
+              </div>
+              <button aria-label="Inspeccionar pieza" class="w-10 h-10 rounded-full bg-inverse-surface text-secondary-fixed flex items-center justify-center shadow active:scale-90 transition-transform">
+                <span class="material-symbols-outlined text-[18px]">diamond</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="bg-surface-container-low py-8 mt-auto">
+    <div class="max-w-7xl mx-auto px-8 flex items-center justify-between text-on-surface-variant font-body-sm text-body-sm">
+      <div class="flex items-center gap-2">
+        <span class="font-headline-md text-on-surface font-bold">DUALITY</span>
+        <span>·</span>
+        <span>The Floor &amp; The Vault Commerce</span>
+      </div>
+      <span>Autenticidad Ginebra &amp; Ofertas Relámpago 24/7</span>
+    </div>
+  </footer>
+
+  <script>
+    (function() {
+      let hours = 3, minutes = 42, seconds = 15;
+      const hEl = document.getElementById('timer-hours');
+      const mEl = document.getElementById('timer-minutes');
+      const sEl = document.getElementById('timer-seconds');
+
+      if (hEl && mEl && sEl) {
+        setInterval(() => {
+          if (seconds > 0) {
+            seconds--;
+          } else {
+            seconds = 59;
+            if (minutes > 0) {
+              minutes--;
+            } else {
+              minutes = 59;
+              if (hours > 0) hours--;
+            }
+          }
+          hEl.textContent = String(hours).padStart(2, '0');
+          mEl.textContent = String(minutes).padStart(2, '0');
+          sEl.textContent = String(seconds).padStart(2, '0');
+        }, 1000);
+      }
+
+      const btnFloor = document.getElementById('hub-toggle-floor');
+      const btnVault = document.getElementById('hub-toggle-vault');
+
+      if (btnFloor && btnVault) {
+        btnVault.addEventListener('click', () => {
+          btnVault.className = 'flex items-center justify-center gap-2 py-2.5 px-6 rounded-full bg-inverse-surface text-secondary-fixed font-label-md text-label-md tracking-wider uppercase shadow-md transition-all active:scale-95';
+          btnFloor.className = 'flex items-center justify-center gap-2 py-2.5 px-6 rounded-full text-on-surface-variant hover:text-on-surface font-label-md text-label-md tracking-wider uppercase transition-all active:scale-95';
+        });
+
+        btnFloor.addEventListener('click', () => {
+          btnFloor.className = 'flex items-center justify-center gap-2 py-2.5 px-6 rounded-full bg-primary text-on-primary font-label-md text-label-md tracking-wider uppercase shadow-md transition-all active:scale-95';
+          btnVault.className = 'flex items-center justify-center gap-2 py-2.5 px-6 rounded-full text-on-surface-variant hover:text-on-surface font-label-md text-label-md tracking-wider uppercase transition-all active:scale-95';
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "name": "DUALITY — The Floor & The Vault",
+  "description": "Comercio dual: ofertas relámpago en The Floor y piezas de alta costura y relojería autenticadas en The Vault.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
