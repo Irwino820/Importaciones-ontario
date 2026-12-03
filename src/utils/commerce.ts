@@ -112,17 +112,9 @@ export function calculateCartTotals(
   }
 
   const afterDiscount = Math.max(0, Number((subtotal - discount).toFixed(2)));
-  const qualifiesFreeShipping =
-    itemCount === 0 ||
-    hasVaultItems ||
-    subtotal >= FREE_SHIPPING_THRESHOLD ||
-    appliedCoupon?.type === 'free-shipping';
-
-  const shipping = qualifiesFreeShipping ? 0 : STANDARD_SHIPPING_COST;
-  const total = Number((afterDiscount + shipping).toFixed(2));
-  const freeShippingRemaining = qualifiesFreeShipping
-    ? 0
-    : Number(Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal).toFixed(2));
+  const shipping = 0;
+  const total = afterDiscount;
+  const freeShippingRemaining = 0;
 
   return {
     subtotal,
@@ -214,16 +206,12 @@ export function formatCountdown(totalSeconds: number): {
 
 export function validateCheckoutForm(fields: {
   customerName: string;
-  phone: string;
+  phone?: string;
   shippingAddress: string;
 }): Record<string, string> {
   const errors: Record<string, string> = {};
   if (fields.customerName.trim().length < 3) {
     errors.customerName = 'Escribe tu nombre completo (mínimo 3 caracteres).';
-  }
-  const phoneDigits = fields.phone.replace(/\D/g, '');
-  if (phoneDigits.length < 10) {
-    errors.phone = 'Ingresa tu teléfono o WhatsApp a 10 dígitos.';
   }
   if (fields.shippingAddress.trim().length < 8) {
     errors.shippingAddress = 'Indica calle, colonia y ciudad para tu entrega.';
@@ -258,7 +246,6 @@ export function buildWhatsAppOrderMessage(
           `Descuento${details.couponCode ? ` (${details.couponCode})` : ''}: -${formatMXN(totals.discount)}`,
         ]
       : []),
-    `Envío: ${totals.shipping === 0 ? 'Gratis' : formatMXN(totals.shipping)}`,
     `TOTAL A PAGAR: ${formatMXN(totals.total)}`,
     '',
     ...(details.customerName?.trim()

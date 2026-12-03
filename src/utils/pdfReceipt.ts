@@ -325,15 +325,22 @@ export function buildOrderPdfDoc(
   doc.text(addressLines.slice(0, 2), margin + 21, y + 19.8);
 
   const rightInfoX = margin + 114;
-  doc.setFont('helvetica', 'bold');
-  doc.text('WhatsApp Cliente:', rightInfoX, y + 13.5);
-  doc.setFont('helvetica', 'normal');
-  doc.text(order.customerPhone.slice(0, 20), rightInfoX + 33, y + 13.5);
+  if (order.customerPhone?.trim()) {
+    doc.setFont('helvetica', 'bold');
+    doc.text('WhatsApp Cliente:', rightInfoX, y + 13.5);
+    doc.setFont('helvetica', 'normal');
+    doc.text(order.customerPhone.slice(0, 20), rightInfoX + 33, y + 13.5);
 
-  doc.setFont('helvetica', 'bold');
-  doc.text('Agente de ventas:', rightInfoX, y + 19.8);
-  doc.setFont('helvetica', 'normal');
-  doc.text(OWNER_WHATSAPP_DISPLAY, rightInfoX + 33, y + 19.8);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Agente de ventas:', rightInfoX, y + 19.8);
+    doc.setFont('helvetica', 'normal');
+    doc.text(OWNER_WHATSAPP_DISPLAY, rightInfoX + 33, y + 19.8);
+  } else {
+    doc.setFont('helvetica', 'bold');
+    doc.text('Agente de ventas:', rightInfoX, y + 13.5);
+    doc.setFont('helvetica', 'normal');
+    doc.text(OWNER_WHATSAPP_DISPLAY, rightInfoX + 33, y + 13.5);
+  }
 
   y += 34;
 
@@ -539,17 +546,7 @@ export function buildOrderPdfDoc(
     });
   }
 
-  sy += 6;
-  doc.setTextColor(93, 63, 59);
-  doc.text('Envío:', summaryX + 4.5, sy);
-  doc.text(
-    order.shipping === 0 ? 'Gratis' : formatMXN(order.shipping),
-    pageWidth - margin - 4.5,
-    sy,
-    { align: 'right' }
-  );
-
-  sy += 3.5;
+  sy += 5.5;
   doc.setDrawColor(218, 211, 209);
   doc.line(summaryX + 4.5, sy, pageWidth - margin - 4.5, sy);
 

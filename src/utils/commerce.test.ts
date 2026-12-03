@@ -75,7 +75,7 @@ test('filterCatalog strictly hides Vault luxury items when hasVaultAccess is fal
   assert.equal(vipList[0].brand, 'Gucci');
 });
 
-test('calculateCartTotals applies ONTARIO10 coupon and MXN shipping threshold properly', () => {
+test('calculateCartTotals applies ONTARIO10 coupon without adding shipping fee', () => {
   const { coupon } = findCoupon('ontario10', false);
   assert.ok(coupon);
 
@@ -86,9 +86,9 @@ test('calculateCartTotals applies ONTARIO10 coupon and MXN shipping threshold pr
   );
   assert.equal(totals.subtotal, 1400);
   assert.equal(totals.discount, 140);
-  assert.equal(totals.shipping, 149);
-  assert.equal(totals.total, 1409);
-  assert.equal(totals.freeShippingRemaining, 100);
+  assert.equal(totals.shipping, 0);
+  assert.equal(totals.total, 1260);
+  assert.equal(totals.freeShippingRemaining, 0);
 });
 
 test('LUJOVIP coupon is rejected without Vault access and accepted with Vault access', () => {
@@ -101,19 +101,17 @@ test('LUJOVIP coupon is rejected without Vault access and accepted with Vault ac
   assert.equal(allowed.error, null);
 });
 
-test('validateCheckoutForm catches empty or malformed fields', () => {
+test('validateCheckoutForm catches empty or malformed name and address without requiring phone', () => {
   const errs = validateCheckoutForm({
     customerName: 'Al',
-    phone: '12345',
     shippingAddress: 'Calle 1',
   });
   assert.ok(errs.customerName);
-  assert.ok(errs.phone);
+  assert.equal(errs.phone, undefined);
   assert.ok(errs.shippingAddress);
 
   const ok = validateCheckoutForm({
     customerName: 'Camila Mendoza',
-    phone: '4651151163',
     shippingAddress: 'Av. Universidad 412, Aguascalientes',
   });
   assert.deepEqual(ok, {});

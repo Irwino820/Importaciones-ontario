@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Product, Universe } from '../types/duality';
 import { SortOption, filterCatalog, formatMXN } from '../utils/commerce';
 import { MaterialIcon } from './MaterialIcon';
@@ -8,6 +8,8 @@ interface ExploreViewProps {
   products: Product[];
   hasVaultAccess: boolean;
   initialUniverseFilter: 'all' | Universe;
+  initialCategory?: string;
+  onCategoryChange?: (category: string) => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
   countdown: { hours: string; minutes: string; seconds: string };
@@ -21,6 +23,8 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   products,
   hasVaultAccess,
   initialUniverseFilter,
+  initialCategory = 'Todas',
+  onCategoryChange,
   searchQuery,
   onSearchChange,
   countdown,
@@ -32,14 +36,19 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   const [universeFilter, setUniverseFilter] = useState<'all' | Universe>(
     hasVaultAccess ? initialUniverseFilter : 'floor'
   );
-  const [selectedCategory, setSelectedCategory] = useState<string>('Todas');
+  const [selectedCategory, setSelectedCategory] =
+    useState<string>(initialCategory);
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>('featured');
+
+  useEffect(() => {
+    setSelectedCategory(initialCategory);
+  }, [initialCategory]);
 
   const effectiveUniverseFilter = hasVaultAccess ? universeFilter : 'floor';
 
   const accessibleProducts = useMemo(
-    () =>
-      products.filter((p) => hasVaultAccess || p.universe === 'floor'),
+    () => products.filter((p) => hasVaultAccess || p.universe === 'floor'),
     [products, hasVaultAccess]
   );
 
@@ -53,67 +62,84 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
     return ['Todas', ...unique];
   }, [accessibleProducts, effectiveUniverseFilter]);
 
-  const filteredProducts = useMemo(
-    () =>
-      filterCatalog(products, {
-        hasVaultAccess,
-        universeFilter: effectiveUniverseFilter,
-        category: selectedCategory,
-        searchQuery,
-        sortBy,
-      }),
-    [
-      products,
+  const handleSelectCategory = (cat: string) => {
+    setSelectedCategory(cat);
+    onCategoryChange?.(cat);
+  };
+
+  const filteredProducts = useMemo(() => {
+    const base = filterCatalog(products, {
       hasVaultAccess,
-      effectiveUniverseFilter,
-      selectedCategory,
+      universeFilter: effectiveUniverseFilter,
+      category: selectedCategory,
       searchQuery,
       sortBy,
-    ]
+    });
+    if (!onlyFavorites) return base;
+    return base.filter((p) => favoriteIds.includes(p.id));
+  }, [
+    products,
+    hasVaultAccess,
+    effectiveUniverseFilter,
+    selectedCategory,
+    searchQuery,
+    sortBy,
+    onlyFavorites,
+    favoriteIds,
+  ]);
+
+  const accessibleFavoriteCount = useMemo(
+    () =>
+      accessibleProducts.filter((p) => favoriteIds.includes(p.id)).length,
+    [accessibleProducts, favoriteIds]
   );
 
   return (
-    <div className="max-w-7xl mx-auto px-4 md:px-8 py-8 flex flex-col gap-8">
-      {/* Encabezado del Catálogo */}
-      <div className="rounded-2xl bg-surface-container-low p-6 md:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="flex flex-col gap-2 max-w-xl">
-          <div className="flex items-center gap-2 text-primary font-label-sm text-label-sm uppercase tracking-widest">
-            <MaterialIcon name="explore" className="text-[16px]" />
-            <span>
+    <div className="max-w-7xl mx-auto px-4 md:px-8 pt-6 sm:pt-10 pb-8 flex flex-col gap-9">
+      {/* Encabezado Editorial del Catálogo */}
+      <div className="p-1.5 rounded-[28px] bg-on-surface/[0.035] ring-1 ring-on-surface/[0.08]">
+        <div className="rounded-[22px] bg-surface-container-lowest p-6 sm:p-8 md:p-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <div className="flex flex-col gap-2.5 max-w-2xl">
+            <span className="inline-flex items-center gap-2 text-primary font-mono text-[10.5px] uppercase tracking-[0.18em] font-semibold">
+              <MaterialIcon name="explore" className="text-[15px]" />
+              <span>
+                {hasVaultAccess
+                  ? 'Catálogo Dual Completo'
+                  : 'Catálogo Importaciones Ontario · 2026'}
+              </span>
+            </span>
+            <h1 className="font-serif text-headline-xl text-on-surface">
+              Explorar Importaciones Ontario
+            </h1>
+            <p className="font-body-lg text-on-surface-variant max-w-xl">
               {hasVaultAccess
-                ? 'Catálogo Dual Completo'
-                : 'Catálogo Importaciones Ontario'}
-            </span>
+                ? 'Alterna libremente entre ropa y calzado de importación directa y piezas exclusivas de marcas de lujo en El Vault.'
+                : 'Descubre 54 modelos de tenis a $250 MXN el par y ropa urbana de importación directa en pesos mexicanos con envío a todo México.'}
+            </p>
           </div>
-          <h1 className="font-headline-xl text-headline-xl text-on-surface">
-            Explorar Importaciones Ontario
-          </h1>
-          <p className="font-body-lg text-body-lg text-on-surface-variant">
-            {hasVaultAccess
-              ? 'Alterna libremente entre ropa y calzado de importación directa y piezas exclusivas de marcas de lujo en El Vault.'
-              : 'Descubre ropa urbana, calzado de importación directa y accesorios en pesos mexicanos (MXN) con envío rápido a todo México.'}
-          </p>
-        </div>
 
-        <div className="bg-primary/10 px-5 py-3 rounded-2xl flex items-center gap-4 self-start md:self-auto">
-          <div className="flex items-center gap-2 text-primary">
-            <MaterialIcon name="bolt" className="text-[18px]" />
-            <span className="font-label-md text-label-md uppercase font-bold">
-              Cierre Flash
-            </span>
-          </div>
-          <div className="flex items-center gap-1 font-label-md text-label-md font-bold text-on-surface tabular-nums">
-            <span className="bg-primary text-on-primary px-2 py-0.5 rounded">
-              {countdown.hours}
-            </span>
-            :
-            <span className="bg-primary text-on-primary px-2 py-0.5 rounded">
-              {countdown.minutes}
-            </span>
-            :
-            <span className="bg-primary text-on-primary px-2 py-0.5 rounded">
-              {countdown.seconds}
-            </span>
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 self-start lg:self-end shrink-0">
+            <div className="px-4 py-2.5 rounded-2xl bg-surface-container-low ring-1 ring-on-surface/[0.07] flex items-center gap-3">
+              <div className="flex items-center gap-1.5 text-primary">
+                <MaterialIcon name="bolt" className="text-[17px]" />
+                <span className="font-mono text-[10.5px] uppercase tracking-wider font-semibold">
+                  Lote Flash
+                </span>
+              </div>
+              <div className="flex items-center gap-1 font-mono text-[12px] font-semibold text-on-surface tabular-nums">
+                <span className="bg-obsidian text-inverse-on-surface px-2 py-0.5 rounded-md">
+                  {countdown.hours}
+                </span>
+                <span className="text-outline">:</span>
+                <span className="bg-obsidian text-inverse-on-surface px-2 py-0.5 rounded-md">
+                  {countdown.minutes}
+                </span>
+                <span className="text-outline">:</span>
+                <span className="bg-obsidian text-inverse-on-surface px-2 py-0.5 rounded-md">
+                  {countdown.seconds}
+                </span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -122,16 +148,16 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           {hasVaultAccess ? (
-            <div className="bg-surface-container-high p-1 rounded-full inline-flex items-center">
+            <div className="bg-surface-container-high/90 p-1 rounded-full inline-flex items-center ring-1 ring-on-surface/[0.07]">
               <button
                 type="button"
                 onClick={() => {
                   setUniverseFilter('all');
-                  setSelectedCategory('Todas');
+                  handleSelectCategory('Todas');
                 }}
-                className={`px-4 py-2 rounded-full font-label-md text-label-md transition-all cursor-pointer whitespace-nowrap ${
+                className={`px-4 py-2 rounded-full font-label-md transition-editorial cursor-pointer whitespace-nowrap ${
                   universeFilter === 'all'
-                    ? 'bg-surface-container-lowest text-on-surface shadow-sm'
+                    ? 'bg-surface-container-lowest text-on-surface shadow-xs'
                     : 'text-on-surface-variant hover:text-on-surface'
                 }`}
               >
@@ -141,59 +167,82 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                 type="button"
                 onClick={() => {
                   setUniverseFilter('floor');
-                  setSelectedCategory('Todas');
+                  handleSelectCategory('Todas');
                 }}
-                className={`px-4 py-2 rounded-full font-label-md text-label-md flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                className={`px-4 py-2 rounded-full font-label-md flex items-center gap-1.5 transition-editorial cursor-pointer whitespace-nowrap ${
                   universeFilter === 'floor'
-                    ? 'bg-primary text-on-primary shadow-sm'
+                    ? 'bg-primary text-on-primary shadow-xs'
                     : 'text-on-surface-variant hover:text-on-surface'
                 }`}
               >
-                <MaterialIcon name="bolt" className="text-[16px]" />
+                <MaterialIcon name="bolt" className="text-[15px]" />
                 <span>Ofertas Flash</span>
               </button>
               <button
                 type="button"
                 onClick={() => {
                   setUniverseFilter('vault');
-                  setSelectedCategory('Todas');
+                  handleSelectCategory('Todas');
                 }}
-                className={`px-4 py-2 rounded-full font-label-md text-label-md flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
+                className={`px-4 py-2 rounded-full font-label-md flex items-center gap-1.5 transition-editorial cursor-pointer whitespace-nowrap ${
                   universeFilter === 'vault'
-                    ? 'bg-inverse-surface text-secondary-fixed shadow-sm'
+                    ? 'bg-obsidian text-secondary-fixed shadow-xs'
                     : 'text-on-surface-variant hover:text-on-surface'
                 }`}
               >
-                <MaterialIcon name="diamond" className="text-[16px]" />
+                <MaterialIcon name="diamond" className="text-[15px]" />
                 <span>El Vault (Lujo)</span>
               </button>
             </div>
           ) : (
-            <span className="font-label-lg text-label-lg text-on-surface-variant tabular-nums">
-              Mostrando {filteredProducts.length} artículos de importación
+            <span className="font-mono text-[12px] text-on-surface-variant tabular-nums">
+              Mostrando <strong className="text-on-surface">{filteredProducts.length}</strong> artículos disponibles
             </span>
           )}
 
-          {/* Ordenar + búsqueda activa */}
-          <div className="flex items-center gap-3 flex-wrap">
+          {/* Ordenar + búsqueda activa + guardados */}
+          <div className="flex items-center gap-2.5 flex-wrap">
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => onSearchChange('')}
-                className="px-3 py-1.5 rounded-full bg-primary/10 text-primary font-label-sm text-label-sm flex items-center gap-1 cursor-pointer"
+                className="px-3.5 py-2 rounded-full bg-primary/10 text-primary font-label-sm flex items-center gap-1.5 cursor-pointer hover:bg-primary/15 transition-colors"
               >
                 <span>“{searchQuery}”</span>
                 <MaterialIcon name="close" className="text-[14px]" />
               </button>
             )}
-            <label className="flex items-center gap-2 bg-surface-container-low px-4 py-2 rounded-full">
-              <span className="font-label-sm text-label-sm uppercase text-outline">
+
+            <button
+              type="button"
+              aria-pressed={onlyFavorites}
+              onClick={() => setOnlyFavorites((prev) => !prev)}
+              className={`px-3.5 py-2 rounded-full font-label-sm uppercase tracking-wider flex items-center gap-1.5 transition-editorial cursor-pointer ${
+                onlyFavorites
+                  ? 'bg-primary text-on-primary shadow-xs'
+                  : 'bg-surface-container-lowest ring-1 ring-on-surface/[0.09] text-on-surface-variant hover:text-primary'
+              }`}
+            >
+              <MaterialIcon
+                name="favorite"
+                filled={onlyFavorites}
+                className="text-[15px]"
+              />
+              <span>Guardados ({accessibleFavoriteCount})</span>
+            </button>
+
+            <label
+              htmlFor="catalog-sort-select"
+              className="flex items-center gap-2 bg-surface-container-lowest ring-1 ring-on-surface/[0.09] px-4 py-2 rounded-full"
+            >
+              <span className="font-mono text-[10.5px] uppercase text-outline">
                 Ordenar:
               </span>
               <select
+                id="catalog-sort-select"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortOption)}
-                className="bg-transparent font-label-md text-label-md text-on-surface focus:outline-none cursor-pointer"
+                className="bg-transparent font-label-md text-on-surface focus:outline-none cursor-pointer"
               >
                 <option value="featured">Destacados</option>
                 <option value="price-asc">Precio: menor a mayor</option>
@@ -205,18 +254,18 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
         </div>
 
         {/* Categorías */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
           {categories.map((cat) => {
             const active = selectedCategory === cat;
             return (
               <button
                 key={cat}
                 type="button"
-                onClick={() => setSelectedCategory(cat)}
-                className={`px-4 py-1.5 rounded-full font-label-md text-label-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                onClick={() => handleSelectCategory(cat)}
+                className={`px-4 py-2 rounded-full font-label-md transition-editorial whitespace-nowrap shrink-0 cursor-pointer ${
                   active
-                    ? 'bg-inverse-surface text-inverse-on-surface'
-                    : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high'
+                    ? 'bg-obsidian text-inverse-on-surface shadow-xs'
+                    : 'bg-surface-container-lowest ring-1 ring-on-surface/[0.08] text-on-surface-variant hover:ring-on-surface/20 hover:text-on-surface'
                 }`}
               >
                 {cat}
@@ -228,141 +277,145 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
 
       {/* Cuadrícula de Productos */}
       {filteredProducts.length === 0 ? (
-        <div className="rounded-2xl bg-surface-container-low p-12 text-center flex flex-col items-center gap-3">
-          <MaterialIcon
-            name="search_off"
-            className="text-[40px] text-outline"
-          />
-          <h3 className="font-headline-md text-headline-md text-on-surface">
-            Sin resultados para tu búsqueda
-          </h3>
-          <p className="font-body-md text-body-md text-on-surface-variant max-w-md">
-            Prueba cambiando la categoría o limpiando el término de búsqueda.
+        <div className="rounded-[24px] bg-surface-container-lowest ring-1 ring-on-surface/[0.08] p-12 text-center flex flex-col items-center gap-3">
+          <span className="w-14 h-14 rounded-2xl bg-surface-container-low flex items-center justify-center text-outline">
+            <MaterialIcon name="search_off" className="text-[30px]" />
+          </span>
+          <h2 className="font-serif text-[22px] text-on-surface font-bold">
+            Sin resultados para tu selección
+          </h2>
+          <p className="font-body-md text-on-surface-variant max-w-md">
+            Prueba cambiando la categoría, desactivando el filtro de guardados o
+            limpiando el término de búsqueda.
           </p>
           <button
             type="button"
             onClick={() => {
               setUniverseFilter(hasVaultAccess ? 'all' : 'floor');
-              setSelectedCategory('Todas');
+              handleSelectCategory('Todas');
+              setOnlyFavorites(false);
               onSearchChange('');
             }}
-            className="mt-2 px-5 py-2.5 rounded-full bg-primary text-on-primary font-label-md text-label-md uppercase cursor-pointer"
+            className="mt-2 px-5 py-2.5 rounded-full bg-obsidian hover:bg-primary text-inverse-on-surface font-label-md uppercase tracking-wider transition-editorial cursor-pointer"
           >
             Restablecer filtros
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {filteredProducts.map((item) => {
             const isVault = item.universe === 'vault';
             const isFav = favoriteIds.includes(item.id);
             return (
-              <div
+              <article
                 key={item.id}
-                className="bg-surface-container-low rounded-2xl p-4 flex flex-col justify-between shadow-xs hover:-translate-y-0.5 transition-transform duration-200 relative group"
+                className="group p-1.5 rounded-[24px] bg-on-surface/[0.03] ring-1 ring-on-surface/[0.07] hover:ring-on-surface/[0.15] hover:shadow-[0_18px_40px_-22px_rgba(26,24,24,0.2)] transition-editorial"
               >
-                <div>
-                  <div className="relative w-full h-52 rounded-xl overflow-hidden bg-surface-container mb-3">
-                    {item.badgeText && (
-                      <span
-                        className={`absolute top-2.5 left-2.5 z-10 px-2.5 py-0.5 rounded-full font-label-sm text-[10px] font-bold uppercase ${
-                          isVault
-                            ? 'bg-inverse-surface text-secondary-fixed tracking-wider'
-                            : 'bg-primary text-on-primary'
-                        }`}
+                <div className="h-full rounded-[18px] bg-surface-container-lowest p-3.5 flex flex-col justify-between">
+                  <div>
+                    <div className="relative w-full aspect-[4/3] rounded-[13px] overflow-hidden bg-surface-container mb-3.5">
+                      {item.badgeText && (
+                        <span
+                          className={`absolute top-2.5 left-2.5 z-10 px-2.5 py-0.5 rounded-full font-mono text-[9.5px] font-semibold uppercase ${
+                            isVault
+                              ? 'bg-obsidian/90 text-secondary-fixed tracking-wider'
+                              : 'bg-obsidian/85 text-inverse-on-surface'
+                          }`}
+                        >
+                          {isVault ? item.brand : item.badgeText}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        aria-label={
+                          isFav
+                            ? `Quitar ${item.title} de guardados`
+                            : `Guardar ${item.title}`
+                        }
+                        aria-pressed={isFav}
+                        onClick={() => onToggleFavorite(item.id)}
+                        className="absolute top-2.5 right-2.5 z-10 w-8 h-8 rounded-full bg-surface-container-lowest/95 flex items-center justify-center text-on-surface hover:text-primary shadow-xs transition-colors cursor-pointer"
                       >
-                        {isVault ? item.brand : item.badgeText}
+                        <MaterialIcon
+                          name="favorite"
+                          filled={isFav}
+                          className={`text-[17px] ${
+                            isFav ? 'text-primary' : 'text-on-surface-variant'
+                          }`}
+                        />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => onInspectProduct(item)}
+                        className="w-full h-full block cursor-pointer"
+                      >
+                        <SafeImage
+                          src={item.image}
+                          alt={item.imageAlt}
+                          fallbackIcon={item.fallbackIcon}
+                          fallbackLabel={item.title}
+                          darkFallback={isVault}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                        />
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 text-[11px] text-outline mb-1">
+                      <span className="font-mono uppercase font-medium truncate">
+                        {isVault ? item.brand : item.category}
                       </span>
-                    )}
-                    <button
-                      type="button"
-                      aria-label={
-                        isFav
-                          ? `Quitar ${item.title} de guardados`
-                          : `Guardar ${item.title}`
-                      }
-                      onClick={() => onToggleFavorite(item.id)}
-                      className="absolute top-2.5 right-2.5 z-10 w-8 h-8 rounded-full bg-surface-container-lowest/90 backdrop-blur-sm flex items-center justify-center text-on-surface hover:text-primary transition-colors cursor-pointer"
-                    >
-                      <MaterialIcon
-                        name="favorite"
-                        filled={isFav}
-                        className={`text-[18px] ${
-                          isFav ? 'text-primary' : 'text-on-surface-variant'
-                        }`}
-                      />
-                    </button>
+                      <span aria-hidden="true">·</span>
+                      <span className="truncate">{item.shippingTag}</span>
+                    </div>
 
                     <button
                       type="button"
                       onClick={() => onInspectProduct(item)}
-                      className="w-full h-full block cursor-pointer focus:outline-none"
+                      className="block text-left font-label-lg text-[15px] text-on-surface font-bold line-clamp-2 hover:text-primary transition-colors cursor-pointer"
                     >
-                      <SafeImage
-                        src={item.image}
-                        alt={item.imageAlt}
-                        fallbackIcon={item.fallbackIcon}
-                        fallbackLabel={item.title}
-                        darkFallback={isVault}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
+                      {item.title}
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-2 text-body-sm text-outline mb-1">
-                    <span className="font-label-sm uppercase font-semibold">
-                      {isVault ? item.brand : item.category}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>{item.shippingTag}</span>
-                  </div>
+                  <div className="mt-4 pt-3 border-t border-on-surface/[0.06] flex items-center justify-between gap-2">
+                    <div className="tabular-nums">
+                      <span
+                        className={`font-mono text-[17px] font-bold block ${
+                          isVault ? 'text-tertiary' : 'text-primary'
+                        }`}
+                      >
+                        {formatMXN(item.price)}
+                      </span>
+                      {item.originalPrice && (
+                        <span className="block font-mono text-[11px] text-outline line-through">
+                          {formatMXN(item.originalPrice)}
+                        </span>
+                      )}
+                    </div>
 
-                  <button
-                    type="button"
-                    onClick={() => onInspectProduct(item)}
-                    className="block text-left font-label-lg text-label-lg text-on-surface font-bold line-clamp-2 hover:text-primary transition-colors cursor-pointer"
-                  >
-                    {item.title}
-                  </button>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-surface-container flex items-center justify-between gap-2">
-                  <div className="tabular-nums">
-                    <span
-                      className={`font-headline-md text-headline-md font-bold ${
-                        isVault ? 'font-serif text-tertiary' : 'text-primary'
+                    <button
+                      type="button"
+                      onClick={() =>
+                        isVault
+                          ? onInspectProduct(item)
+                          : onAddToCart(item, item.variants?.[0])
+                      }
+                      className={`px-3.5 py-2 rounded-full font-label-sm uppercase font-bold flex items-center gap-1.5 transition-editorial active:scale-[0.97] cursor-pointer whitespace-nowrap ${
+                        isVault
+                          ? 'bg-obsidian text-secondary-fixed hover:bg-tertiary hover:text-white'
+                          : 'bg-obsidian text-inverse-on-surface hover:bg-primary'
                       }`}
                     >
-                      {formatMXN(item.price)}
-                    </span>
-                    {item.originalPrice && (
-                      <span className="block font-body-sm text-body-sm text-outline line-through">
-                        {formatMXN(item.originalPrice)}
-                      </span>
-                    )}
+                      <MaterialIcon
+                        name={isVault ? 'diamond' : 'add_shopping_cart'}
+                        className="text-[15px]"
+                      />
+                      <span>{isVault ? 'Ver pieza' : 'Añadir'}</span>
+                    </button>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      isVault
-                        ? onInspectProduct(item)
-                        : onAddToCart(item, item.variants?.[0])
-                    }
-                    className={`px-4 py-2 rounded-full font-label-sm text-label-sm uppercase font-bold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer whitespace-nowrap ${
-                      isVault
-                        ? 'bg-inverse-surface text-secondary-fixed hover:opacity-90'
-                        : 'bg-primary text-on-primary hover:bg-primary-container'
-                    }`}
-                  >
-                    <MaterialIcon
-                      name={isVault ? 'diamond' : 'add_shopping_cart'}
-                      className="text-[16px]"
-                    />
-                    <span>{isVault ? 'Inspeccionar' : 'Añadir'}</span>
-                  </button>
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>

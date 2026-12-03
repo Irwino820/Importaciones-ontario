@@ -59,7 +59,7 @@ export interface OrderRecord {
   id: string;
   date: string;
   customerName: string;
-  customerPhone: string;
+  customerPhone?: string;
   shippingAddress: string;
   items: {
     productId: string;

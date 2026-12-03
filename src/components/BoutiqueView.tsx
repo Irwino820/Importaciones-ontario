@@ -49,7 +49,8 @@ export const BoutiqueView: React.FC<BoutiqueViewProps> = ({
     return vaultProducts.filter((p) => {
       if (selectedBrand !== 'Todas' && p.brand !== selectedBrand) return false;
       if (q) {
-        const hay = `${p.title} ${p.brand} ${p.passport?.serial ?? ''}`.toLowerCase();
+        const hay =
+          `${p.title} ${p.brand} ${p.passport?.serial ?? ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -61,84 +62,102 @@ export const BoutiqueView: React.FC<BoutiqueViewProps> = ({
   );
 
   return (
-    <div className="max-w-7xl mx-auto px-4 md:px-8 py-8 flex flex-col gap-10">
-      {/* Encabezado El Vault — Puras Marcas de Lujo */}
-      <section className="relative rounded-2xl bg-inverse-surface text-inverse-on-surface p-8 md:p-12 overflow-hidden shadow-xl">
-        <div className="absolute -right-24 -top-24 w-80 h-80 rounded-full bg-secondary-fixed/10 blur-3xl pointer-events-none" />
-        <div className="absolute left-1/3 -bottom-24 w-72 h-72 rounded-full bg-tertiary/20 blur-3xl pointer-events-none" />
+    <div className="max-w-7xl mx-auto px-4 md:px-8 pt-6 sm:pt-10 pb-8 flex flex-col gap-12">
+      {/* Encabezado El Vault — Puras Marcas de Lujo (Double-Bezel Obsidian) */}
+      <section className="p-1.5 sm:p-2 rounded-[30px] bg-obsidian/10 ring-1 ring-on-surface/[0.1]">
+        <div className="relative rounded-[24px] bg-obsidian text-inverse-on-surface p-7 sm:p-10 md:p-12 overflow-hidden">
+          <div
+            aria-hidden="true"
+            className="absolute -right-24 -top-24 w-80 h-80 rounded-full bg-secondary-fixed/12 blur-[100px] pointer-events-none"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute left-1/3 -bottom-24 w-72 h-72 rounded-full bg-tertiary/20 blur-[90px] pointer-events-none"
+          />
 
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-8">
-          <div className="max-w-2xl flex flex-col gap-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-highest/20 text-secondary-fixed font-label-sm text-label-sm uppercase tracking-widest">
-                <MaterialIcon name="diamond" className="text-[14px]" />
-                El Vault · Invitado WhatsApp {OWNER_WHATSAPP_DISPLAY}
-              </span>
-              <span className="font-body-sm text-body-sm text-surface-variant">
-                Importaciones Ontario · Puras Marcas de Lujo
-              </span>
+          <div className="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-8">
+            <div className="max-w-2xl flex flex-col gap-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary-fixed/12 ring-1 ring-secondary-fixed/25 text-secondary-fixed font-mono text-[10.5px] uppercase tracking-[0.16em]">
+                  <MaterialIcon name="diamond" className="text-[14px]" />
+                  <span>
+                    El Vault · Invitado WhatsApp {OWNER_WHATSAPP_DISPLAY}
+                  </span>
+                </span>
+                <span className="font-mono text-[11px] text-surface-variant/70">
+                  Importaciones Ontario · Salón Privado
+                </span>
+              </div>
+
+              <h1 className="font-serif italic text-headline-xl text-secondary-fixed">
+                El Vault — Marcas de Lujo
+              </h1>
+
+              <p className="font-body-lg text-surface-variant/85 leading-relaxed">
+                Acceso privado habilitado exclusivamente desde el WhatsApp del
+                dueño. Catálogo completo de{' '}
+                <strong className="text-inverse-on-surface">
+                  Christian Dior (CD001–CD036)
+                </strong>{' '}
+                y{' '}
+                <strong className="text-inverse-on-surface">
+                  Prada (PD001–PD036)
+                </strong>{' '}
+                a precio de fábrica (todos por debajo de $3,000 MXN) con empaque
+                y etiquetas originales. Orden mínima de 2 piezas de lujo, o sin
+                mínimo al ordenar 12 pares de tenis.
+              </p>
             </div>
 
-            <h1 className="font-headline-xl text-headline-xl font-serif italic text-secondary-fixed">
-              El Vault — Marcas de Lujo
-            </h1>
-
-            <p className="font-body-lg text-body-lg text-surface-variant/90 leading-relaxed">
-              Acceso privado habilitado exclusivamente desde el WhatsApp del
-              dueño. Catálogo completo de <strong>Christian Dior (CD001–CD036)</strong>{' '}
-              y <strong>Prada (PD001–PD036)</strong> a precio de fábrica (todos
-              por debajo de $3,000 MXN) con empaque y etiquetas originales.
-              Orden mínima de 2 piezas de lujo, o sin mínimo al ordenar 12 pares
-              de tenis.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <a
-              href={vipConciergeUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="py-3 px-5 rounded-xl bg-secondary-fixed text-on-secondary-fixed font-label-md text-label-md uppercase font-bold hover:bg-secondary-fixed-dim transition-colors flex items-center gap-2 whitespace-nowrap"
-            >
-              <MaterialIcon name="chat" className="text-[18px]" />
-              <span>Asesor WhatsApp</span>
-            </a>
-            <button
-              type="button"
-              onClick={onOpenCertificateModal}
-              className="py-3 px-5 rounded-xl bg-surface-container-highest/20 text-secondary-fixed font-label-md text-label-md uppercase tracking-wider hover:bg-surface-container-highest/30 transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap"
-            >
-              <MaterialIcon name="verified_user" className="text-[18px]" />
-              <span>Garantía de Origen</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <a
+                href={vipConciergeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group py-2.5 pl-5 pr-2 rounded-full bg-secondary-fixed hover:bg-secondary-fixed-dim text-on-secondary-fixed font-label-md uppercase font-bold transition-editorial inline-flex items-center gap-3 whitespace-nowrap"
+              >
+                <span className="flex items-center gap-2">
+                  <MaterialIcon name="chat" className="text-[17px]" />
+                  <span>Asesor WhatsApp</span>
+                </span>
+                <span className="w-8 h-8 rounded-full bg-obsidian/15 flex items-center justify-center group-hover:translate-x-0.5 transition-transform">
+                  <MaterialIcon name="north_east" className="text-[15px]" />
+                </span>
+              </a>
+              <button
+                type="button"
+                onClick={onOpenCertificateModal}
+                className="py-3 px-5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] ring-1 ring-white/[0.12] text-secondary-fixed font-label-md uppercase tracking-wider transition-editorial flex items-center gap-2 cursor-pointer whitespace-nowrap"
+              >
+                <MaterialIcon name="verified_user" className="text-[17px]" />
+                <span>Garantía de Origen</span>
+              </button>
+            </div>
           </div>
         </div>
       </section>
 
       {/* Filtro por Casa de Lujo */}
       <section>
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
-          <div className="flex items-center gap-3">
-            <div className="w-2.5 h-8 rounded-full bg-tertiary" />
-            <div>
-              <h2 className="font-headline-lg text-headline-lg font-serif italic text-on-surface">
-                Casas de Lujo Disponibles ({filteredLuxury.length})
-              </h2>
-              <p className="font-body-md text-body-md text-on-surface-variant">
-                Selecciona una firma para filtrar piezas autenticadas
-              </p>
-            </div>
+        <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+          <div>
+            <span className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-tertiary font-semibold block mb-1">
+              Archivo Autenticado
+            </span>
+            <h2 className="font-serif italic text-headline-lg text-on-surface">
+              Casas de Lujo Disponibles ({filteredLuxury.length})
+            </h2>
           </div>
 
           <div className="flex items-center gap-4 flex-wrap">
             <button
               type="button"
               onClick={handleCopyInviteLink}
-              className="text-body-sm text-tertiary hover:text-primary font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-2 rounded-full bg-surface-container-lowest ring-1 ring-on-surface/[0.09] text-body-sm text-tertiary hover:text-primary font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
             >
               <MaterialIcon
                 name={copiedInvite ? 'check' : 'content_copy'}
-                className="text-[16px]"
+                className="text-[15px]"
               />
               <span>
                 {copiedInvite
@@ -149,16 +168,16 @@ export const BoutiqueView: React.FC<BoutiqueViewProps> = ({
             <button
               type="button"
               onClick={onRevokeVaultAccess}
-              className="text-body-sm text-outline hover:text-primary transition-colors flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-2 rounded-full bg-surface-container-lowest ring-1 ring-on-surface/[0.09] text-body-sm text-outline hover:text-primary transition-colors flex items-center gap-1.5 cursor-pointer"
             >
-              <MaterialIcon name="lock" className="text-[16px]" />
+              <MaterialIcon name="lock" className="text-[15px]" />
               <span>Bloquear vista Vault</span>
             </button>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-2 mb-6">
-          <div className="flex items-center gap-2 overflow-x-auto">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-2 mb-7">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
             {luxuryBrands.map((brand) => {
               const active = selectedBrand === brand;
               return (
@@ -166,10 +185,10 @@ export const BoutiqueView: React.FC<BoutiqueViewProps> = ({
                   key={brand}
                   type="button"
                   onClick={() => setSelectedBrand(brand)}
-                  className={`px-4 py-2 rounded-full font-label-md text-label-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`px-4 py-2 rounded-full font-label-md transition-editorial whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? 'bg-inverse-surface text-secondary-fixed shadow-sm'
-                      : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high'
+                      ? 'bg-obsidian text-secondary-fixed shadow-xs'
+                      : 'bg-surface-container-lowest ring-1 ring-on-surface/[0.08] text-on-surface-variant hover:text-on-surface'
                   }`}
                 >
                   {brand}
@@ -178,10 +197,10 @@ export const BoutiqueView: React.FC<BoutiqueViewProps> = ({
             })}
           </div>
 
-          <div className="flex items-center gap-2 bg-surface-container-low rounded-full px-4 py-2 w-full sm:w-64">
+          <div className="flex items-center gap-2 bg-surface-container-lowest ring-1 ring-on-surface/[0.09] focus-within:ring-tertiary rounded-full px-4 py-2 w-full sm:w-64 transition-editorial">
             <MaterialIcon name="search" className="text-[18px] text-outline" />
             <input
-              type="text"
+              type="search"
               aria-label="Buscar por SKU en El Vault"
               value={skuSearch}
               onChange={(e) => setSkuSearch(e.target.value)}
@@ -198,92 +217,97 @@ export const BoutiqueView: React.FC<BoutiqueViewProps> = ({
               `Hola Importaciones Ontario, me interesa reservar del Vault la pieza: ${item.brand} — ${item.title} (${formatMXN(item.price)}).`
             );
             return (
-              <div
+              <article
                 key={item.id}
-                className="rounded-2xl bg-inverse-surface text-inverse-on-surface p-5 flex flex-col justify-between shadow-md hover:-translate-y-0.5 transition-transform duration-200"
+                className="group p-1.5 rounded-[26px] bg-obsidian/[0.07] ring-1 ring-on-surface/[0.1] hover:ring-tertiary/40 transition-editorial"
               >
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => onInspectProduct(item)}
-                    className="relative w-full h-64 rounded-xl overflow-hidden bg-surface-container-highest/10 mb-4 block cursor-pointer group focus:outline-none"
-                  >
-                    <span className="absolute top-3 left-3 z-10 px-2.5 py-1 rounded-full bg-inverse-surface/90 text-secondary-fixed font-label-sm text-[10px] uppercase font-bold tracking-wider backdrop-blur-sm">
-                      {item.badgeText ?? 'LUJO AUTENTICADO'}
-                    </span>
-                    <SafeImage
-                      src={item.image}
-                      alt={item.imageAlt}
-                      fallbackIcon={item.fallbackIcon}
-                      fallbackLabel={item.title}
-                      darkFallback
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                  </button>
-
-                  <div className="flex items-center justify-between gap-2 text-body-sm text-surface-variant/80">
-                    <span className="font-label-md uppercase tracking-wider text-secondary-fixed font-bold">
-                      {item.brand}
-                    </span>
-                    <span className="tabular-nums text-body-sm">
-                      {item.passport?.serial ?? 'ARCHIVO'}
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => onInspectProduct(item)}
-                    className="block text-left font-headline-md text-headline-md font-serif text-inverse-on-surface mt-1 hover:text-secondary-fixed transition-colors cursor-pointer"
-                  >
-                    {item.title}
-                  </button>
-
-                  <p className="font-body-md text-body-md text-surface-variant/80 mt-2 line-clamp-2">
-                    {item.description}
-                  </p>
-                </div>
-
-                <div className="mt-5 pt-4 border-t border-surface-container-highest/15 flex flex-col gap-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="tabular-nums">
-                      <span className="font-headline-lg text-headline-lg font-serif text-secondary-fixed">
-                        {formatMXN(item.price)}
+                <div className="h-full rounded-[20px] bg-obsidian text-inverse-on-surface p-5 flex flex-col justify-between">
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => onInspectProduct(item)}
+                      className="relative w-full aspect-[4/3] rounded-[14px] overflow-hidden bg-obsidian-elevated mb-4 block cursor-pointer"
+                    >
+                      <span className="absolute top-3 left-3 z-10 px-2.5 py-1 rounded-full bg-obsidian/90 text-secondary-fixed font-mono text-[10px] uppercase font-semibold tracking-wider ring-1 ring-secondary-fixed/25">
+                        {item.badgeText ?? 'LUJO AUTENTICADO'}
                       </span>
-                      <span className="block font-body-sm text-body-sm text-surface-variant/70">
-                        {item.shippingTag}
+                      <SafeImage
+                        src={item.image}
+                        alt={item.imageAlt}
+                        fallbackIcon={item.fallbackIcon}
+                        fallbackLabel={item.title}
+                        darkFallback
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                      />
+                    </button>
+
+                    <div className="flex items-center justify-between gap-2 text-body-sm text-surface-variant/75">
+                      <span className="font-mono text-[11px] uppercase tracking-wider text-secondary-fixed font-semibold">
+                        {item.brand}
+                      </span>
+                      <span className="font-mono text-[11px] tabular-nums">
+                        {item.passport?.serial ?? 'ARCHIVO'}
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        aria-label={`Ver pasaporte de ${item.brand} ${item.title}`}
-                        onClick={() => setSelectedPassportProduct(item)}
-                        className="w-10 h-10 rounded-xl bg-surface-container-highest/15 text-secondary-fixed hover:bg-surface-container-highest/25 flex items-center justify-center transition-colors cursor-pointer"
-                      >
-                        <MaterialIcon name="qr_code_2" className="text-[20px]" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onAddToCart(item, item.variants?.[0])}
-                        className="py-2.5 px-4 rounded-xl bg-secondary-fixed text-on-secondary-fixed font-label-md text-label-md uppercase font-bold hover:bg-secondary-fixed-dim active:scale-95 transition-all cursor-pointer whitespace-nowrap"
-                      >
-                        Añadir
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onInspectProduct(item)}
+                      className="block text-left font-serif text-[20px] leading-snug text-inverse-on-surface mt-1.5 hover:text-secondary-fixed transition-colors cursor-pointer"
+                    >
+                      {item.title}
+                    </button>
+
+                    <p className="font-body-md text-surface-variant/75 mt-2 line-clamp-2">
+                      {item.description}
+                    </p>
                   </div>
 
-                  <a
-                    href={reserveUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full py-2 px-3 rounded-lg bg-surface-container-highest/10 hover:bg-surface-container-highest/20 text-surface-variant text-center font-label-sm text-label-sm uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors"
-                  >
-                    <MaterialIcon name="chat" className="text-[15px] text-secondary-fixed" />
-                    <span>Apartar por WhatsApp ({OWNER_WHATSAPP_DISPLAY})</span>
-                  </a>
+                  <div className="mt-5 pt-4 border-t border-white/[0.1] flex flex-col gap-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="tabular-nums">
+                        <span className="font-mono text-[20px] font-bold text-secondary-fixed block">
+                          {formatMXN(item.price)}
+                        </span>
+                        <span className="block text-[11px] text-surface-variant/65">
+                          {item.shippingTag}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          aria-label={`Ver pasaporte de ${item.brand} ${item.title}`}
+                          onClick={() => setSelectedPassportProduct(item)}
+                          className="w-10 h-10 rounded-full bg-white/[0.08] text-secondary-fixed hover:bg-white/[0.16] flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                          <MaterialIcon name="qr_code_2" className="text-[19px]" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onAddToCart(item, item.variants?.[0])}
+                          className="py-2.5 px-4 rounded-full bg-secondary-fixed hover:bg-secondary-fixed-dim text-on-secondary-fixed font-label-md uppercase font-bold active:scale-[0.98] transition-editorial cursor-pointer whitespace-nowrap"
+                        >
+                          Añadir
+                        </button>
+                      </div>
+                    </div>
+
+                    <a
+                      href={reserveUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full py-2.5 px-3 rounded-full bg-white/[0.06] hover:bg-white/[0.13] ring-1 ring-white/[0.08] text-surface-variant text-center font-mono text-[10.5px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <MaterialIcon
+                        name="chat"
+                        className="text-[15px] text-secondary-fixed"
+                      />
+                      <span>Apartar por WhatsApp ({OWNER_WHATSAPP_DISPLAY})</span>
+                    </a>
+                  </div>
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>
@@ -291,63 +315,65 @@ export const BoutiqueView: React.FC<BoutiqueViewProps> = ({
 
       {/* Inspector de Certificado de Autenticidad */}
       {selectedPassportProduct && selectedPassportProduct.passport && (
-        <section className="rounded-2xl bg-surface-container p-6 md:p-8">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 mb-6 border-b border-surface-container-highest">
-            <div>
-              <span className="font-label-sm text-label-sm uppercase tracking-widest text-tertiary">
-                Inspector de Certificado · {selectedPassportProduct.brand}
-              </span>
-              <h3 className="font-headline-lg text-headline-lg font-serif italic text-on-surface mt-1">
-                {selectedPassportProduct.title}
-              </h3>
+        <section className="p-1.5 rounded-[28px] bg-on-surface/[0.035] ring-1 ring-on-surface/[0.09]">
+          <div className="rounded-[22px] bg-surface-container-lowest p-6 sm:p-8">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 mb-6 border-b border-on-surface/[0.08]">
+              <div>
+                <span className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-tertiary block">
+                  Inspector de Certificado · {selectedPassportProduct.brand}
+                </span>
+                <h3 className="font-serif italic text-[26px] text-on-surface mt-1">
+                  {selectedPassportProduct.title}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => onInspectProduct(selectedPassportProduct)}
+                className="py-2.5 px-5 rounded-full bg-obsidian hover:bg-primary text-secondary-fixed hover:text-white font-label-md uppercase font-bold transition-editorial cursor-pointer self-start md:self-auto whitespace-nowrap"
+              >
+                Abrir ficha completa
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => onInspectProduct(selectedPassportProduct)}
-              className="py-2.5 px-5 rounded-xl bg-inverse-surface text-secondary-fixed font-label-md text-label-md uppercase font-bold cursor-pointer self-start md:self-auto whitespace-nowrap"
-            >
-              Abrir ficha completa
-            </button>
-          </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="bg-surface-container-lowest rounded-xl p-4">
-              <span className="font-label-sm text-label-sm uppercase text-outline block">
-                Código Certificado
-              </span>
-              <span className="font-label-lg text-label-lg font-bold text-on-surface mt-1 block tabular-nums">
-                {selectedPassportProduct.passport.tokenId}
-              </span>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="bg-surface-container-low/80 ring-1 ring-on-surface/[0.06] rounded-2xl p-4">
+                <span className="font-mono text-[10px] uppercase text-outline block">
+                  Código Certificado
+                </span>
+                <span className="font-mono text-[14px] font-semibold text-on-surface mt-1.5 block tabular-nums">
+                  {selectedPassportProduct.passport.tokenId}
+                </span>
+              </div>
+              <div className="bg-surface-container-low/80 ring-1 ring-on-surface/[0.06] rounded-2xl p-4">
+                <span className="font-mono text-[10px] uppercase text-outline block">
+                  Procedencia
+                </span>
+                <span className="font-label-lg font-bold text-on-surface mt-1.5 block">
+                  {selectedPassportProduct.passport.origin}
+                </span>
+              </div>
+              <div className="bg-surface-container-low/80 ring-1 ring-on-surface/[0.06] rounded-2xl p-4">
+                <span className="font-mono text-[10px] uppercase text-outline block">
+                  Serie / Lote
+                </span>
+                <span className="font-mono text-[14px] font-semibold text-on-surface mt-1.5 block tabular-nums">
+                  {selectedPassportProduct.passport.serial}
+                </span>
+              </div>
+              <div className="bg-surface-container-low/80 ring-1 ring-on-surface/[0.06] rounded-2xl p-4">
+                <span className="font-mono text-[10px] uppercase text-outline block">
+                  Entidad Verificadora
+                </span>
+                <span className="font-label-md font-bold text-tertiary mt-1.5 block">
+                  {selectedPassportProduct.passport.verifier}
+                </span>
+              </div>
             </div>
-            <div className="bg-surface-container-lowest rounded-xl p-4">
-              <span className="font-label-sm text-label-sm uppercase text-outline block">
-                Procedencia
-              </span>
-              <span className="font-label-lg text-label-lg font-bold text-on-surface mt-1 block">
-                {selectedPassportProduct.passport.origin}
-              </span>
-            </div>
-            <div className="bg-surface-container-lowest rounded-xl p-4">
-              <span className="font-label-sm text-label-sm uppercase text-outline block">
-                Serie / Lote
-              </span>
-              <span className="font-label-lg text-label-lg font-bold text-on-surface mt-1 block tabular-nums">
-                {selectedPassportProduct.passport.serial}
-              </span>
-            </div>
-            <div className="bg-surface-container-lowest rounded-xl p-4">
-              <span className="font-label-sm text-label-sm uppercase text-outline block">
-                Entidad Verificadora
-              </span>
-              <span className="font-label-lg text-label-lg font-bold text-tertiary mt-1 block">
-                {selectedPassportProduct.passport.verifier}
-              </span>
-            </div>
-          </div>
 
-          <p className="font-body-md text-body-md text-on-surface-variant mt-4">
-            {selectedPassportProduct.passport.notes}
-          </p>
+            <p className="font-body-md text-on-surface-variant mt-5">
+              {selectedPassportProduct.passport.notes}
+            </p>
+          </div>
         </section>
       )}
     </div>

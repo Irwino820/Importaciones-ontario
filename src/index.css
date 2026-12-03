@@ -1,7 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --color-inverse-surface: #313030;
+  --color-inverse-surface: #1b1919;
+  --color-obsidian: #121111;
+  --color-obsidian-elevated: #222020;
   --color-surface-variant: #e5e2e1;
   --color-on-tertiary: #ffffff;
   --color-on-error: #ffffff;
@@ -24,21 +26,21 @@
   --color-on-error-container: #93000a;
   --color-surface-container-lowest: #ffffff;
   --color-surface: #fcf9f8;
-  --color-on-surface-variant: #5d3f3b;
+  --color-on-surface-variant: #594744;
   --color-secondary-fixed-dim: #e9c349;
   --color-secondary: #735c00;
   --color-surface-container-low: #f6f3f2;
   --color-on-secondary: #ffffff;
-  --color-primary-container: #e2241f;
+  --color-primary-container: #d81b17;
   --color-on-primary: #ffffff;
-  --color-inverse-on-surface: #f3f0ef;
+  --color-inverse-on-surface: #f5f2f0;
   --color-surface-dim: #dcd9d9;
   --color-surface-container-high: #ebe7e7;
-  --color-outline: #926f6a;
+  --color-outline: #86716d;
   --color-primary-fixed: #ffdad5;
   --color-inverse-primary: #ffb4aa;
   --color-surface-container-highest: #e5e2e1;
-  --color-on-background: #1c1b1b;
+  --color-on-background: #1a1818;
   --color-on-tertiary-fixed-variant: #6a3b00;
   --color-on-secondary-fixed-variant: #574500;
   --color-secondary-container: #fed65b;
@@ -46,11 +48,12 @@
   --color-surface-bright: #fcf9f8;
   --color-surface-tint: #c0000a;
   --color-error: #ba1a1a;
-  --color-on-surface: #1c1b1b;
+  --color-on-surface: #1a1818;
   --color-on-primary-fixed: #410001;
 
   --font-serif: "Playfair Display", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   --font-headline-xl: "Playfair Display", Georgia, serif;
   --font-headline-lg: "Playfair Display", Georgia, serif;
   --font-headline-md: "Plus Jakarta Sans", system-ui, sans-serif;
@@ -62,76 +65,123 @@
   --font-label-sm: "Plus Jakarta Sans", system-ui, sans-serif;
 }
 
+:root {
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-snappy: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
 @layer base {
+  html {
+    scroll-padding-top: 7.5rem;
+    @media (prefers-reduced-motion: no-preference) {
+      scroll-behavior: smooth;
+    }
+  }
+
   html,
   body {
     margin: 0;
     padding: 0;
     min-height: 100%;
     background-color: #fcf9f8;
-    color: #1c1b1b;
+    color: #1a1818;
     font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
     -webkit-tap-highlight-color: transparent;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  :where(a:any-link, button, input, select, textarea):focus-visible {
+    outline: 2px solid #bc000a;
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: rgba(188, 0, 10, 0.14);
+    color: #1a1818;
   }
 }
 
+/* Visually hidden utility (accessible skip links & SR context) */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Typography scale */
 .text-headline-xl {
-  font-size: 40px;
-  line-height: 48px;
-  letter-spacing: -0.02em;
+  font-size: clamp(2rem, 3.4vw, 3.1rem);
+  line-height: 1.08;
+  letter-spacing: -0.025em;
   font-weight: 700;
 }
 
 .text-headline-lg {
-  font-size: 30px;
-  line-height: 36px;
-  letter-spacing: -0.01em;
+  font-size: clamp(1.5rem, 2.2vw, 2rem);
+  line-height: 1.18;
+  letter-spacing: -0.02em;
   font-weight: 600;
 }
 
 .text-headline-md {
-  font-size: 20px;
-  line-height: 26px;
-  letter-spacing: -0.01em;
+  font-size: 1.25rem;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
   font-weight: 700;
 }
 
 .text-body-lg {
-  font-size: 16px;
-  line-height: 24px;
+  font-size: 1rem;
+  line-height: 1.6;
   font-weight: 400;
 }
 
 .text-body-md {
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 0.875rem;
+  line-height: 1.55;
   font-weight: 400;
 }
 
 .text-body-sm {
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 0.75rem;
+  line-height: 1.45;
   font-weight: 400;
 }
 
 .text-label-lg {
-  font-size: 14px;
-  line-height: 18px;
-  letter-spacing: 0.02em;
+  font-size: 0.875rem;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
   font-weight: 600;
 }
 
 .text-label-md {
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 0.75rem;
+  line-height: 1.25;
   letter-spacing: 0.04em;
   font-weight: 700;
 }
 
 .text-label-sm {
-  font-size: 10px;
-  line-height: 12px;
-  letter-spacing: 0.08em;
+  font-size: 0.65rem;
+  line-height: 1.2;
+  letter-spacing: 0.1em;
   font-weight: 700;
 }
 
@@ -139,27 +189,92 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Architectural lighter stroke weight for Material Symbols */
 .material-symbols-outlined {
-  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+  font-variation-settings: "FILL" 0, "wght" 350, "GRAD" 0, "opsz" 20;
   user-select: none;
+  line-height: 1;
 }
 
+/* Subtle fixed editorial paper grain (zero scroll repaint cost) */
+.editorial-grain {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  opacity: 0.026;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Editorial transitions */
+.transition-editorial {
+  transition-property: transform, opacity, background-color, border-color, color, box-shadow;
+  transition-duration: 380ms;
+  transition-timing-function: var(--ease-editorial);
+}
+
+/* Progressive-enhancement CSS Scroll-Driven Header Elevation */
+@keyframes header-elevate {
+  from {
+    box-shadow: 0 1px 0 rgba(26, 24, 24, 0.06);
+  }
+  to {
+    box-shadow: 0 12px 32px -12px rgba(26, 24, 24, 0.14), 0 1px 0 rgba(26, 24, 24, 0.08);
+  }
+}
+
+@supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
+  @media (prefers-reduced-motion: no-preference) {
+    .header-scroll-elevate {
+      animation: header-elevate linear both;
+      animation-timeline: scroll(block root);
+      animation-range: 0px 96px;
+    }
+  }
+}
+
+/* Subtle opt-in live pulse indicator */
+@keyframes live-beacon {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(1.35);
+  }
+}
+
+.live-beacon {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: live-beacon 2.2s ease-in-out infinite;
+  }
+}
+
+/* Thin custom scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
 ::-webkit-scrollbar-thumb {
-  background: rgba(146, 111, 106, 0.25);
+  background: rgba(134, 113, 109, 0.28);
   border-radius: 9999px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(134, 113, 109, 0.45);
+}
+
+/* Hide scrollbar utility for horizontal pill rails */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

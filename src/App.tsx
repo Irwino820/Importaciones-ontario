@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { BagDrawer } from './components/BagDrawer';
 import { BoutiqueView } from './components/BoutiqueView';
 import { ExploreView } from './components/ExploreView';
@@ -22,7 +23,11 @@ import {
   Product,
   Universe,
 } from './types/duality';
-import { formatCountdown, formatMXN } from './utils/commerce';
+import {
+  calculateCartTotals,
+  formatCountdown,
+  formatMXN,
+} from './utils/commerce';
 import {
   OWNER_WHATSAPP_NUMBER,
   VAULT_STORAGE_KEY,
@@ -94,6 +99,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('inicio');
   const [universe, setUniverse] = useState<Universe>('floor');
   const [explorePreset, setExplorePreset] = useState<'all' | Universe>('floor');
+  const [exploreCategoryPreset, setExploreCategoryPreset] =
+    useState<string>('Todas');
   const [searchQuery, setSearchQuery] = useState('');
 
   const [cart, setCart] = useState<CartItem[]>(readStoredCart);
@@ -110,7 +117,10 @@ export default function App() {
   const [notifications, setNotifications] = useState<NotificationItem[]>(
     INITIAL_NOTIFICATIONS
   );
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastState, setToastState] = useState<{
+    message: string;
+    showBagAction?: boolean;
+  } | null>(null);
 
   // Temporizador de venta flash en vivo
   const [secondsRemaining, setSecondsRemaining] = useState(
@@ -155,11 +165,18 @@ export default function App() {
 
   const countdown = formatCountdown(secondsRemaining);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
+  const showToast = (message: string, showBagAction = true) => {
+    setToastState({ message, showBagAction });
     window.setTimeout(() => {
-      setToastMessage((curr) => (curr === msg ? null : curr));
-    }, 2800);
+      setToastState((curr) => (curr?.message === message ? null : curr));
+    }, 3000);
+  };
+
+  const handleCopyCoupon = (code: string) => {
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(code).catch(() => {});
+    }
+    showToast(`Cupón ${code} copiado — aplícalo en tu bolsa`, true);
   };
 
   const handleRevokeVaultAccess = () => {
@@ -175,7 +192,7 @@ export default function App() {
     if (window.location.search.includes('wa=')) {
       window.history.replaceState({}, '', window.location.pathname);
     }
-    showToast('Vista privada de El Vault cerrada');
+    showToast('Vista privada de El Vault cerrada', false);
   };
 
   const handleOpenVault = () => {
@@ -202,7 +219,7 @@ export default function App() {
         { productId: product.id, quantity: 1, selectedVariant: chosenVariant },
       ];
     });
-    showToast(`Añadido a tu bolsa: ${product.title}`);
+    showToast(`Añadido a tu bolsa: ${product.title}`, true);
   };
 
   const handleAddComboToCart = (comboProducts: Product[]) => {
@@ -231,7 +248,7 @@ export default function App() {
       }
       return next;
     });
-    showToast('Conjunto Ontario añadido a tu bolsa');
+    showToast('Conjunto Ontario añadido a tu bolsa', true);
     setBagOpen(true);
   };
 
@@ -279,7 +296,8 @@ export default function App() {
       {
         id: `order-${order.id}`,
         title: `PDF #${order.id} generado (${formatMXN(order.total)})`,
-        detail: 'Envía el archivo PDF por WhatsApp al 465 115 1163 para confirmar tu pedido.',
+        detail:
+          'Envía el archivo PDF por WhatsApp al 465 115 1163 para confirmar tu pedido.',
         time: 'Ahora',
         universe: order.items.some((i) => i.universe === 'vault')
           ? 'vault'
@@ -290,13 +308,22 @@ export default function App() {
     ]);
   };
 
-  const handleNavigate = (tab: NavTab, presetUniverse?: Universe | 'all') => {
+  const handleNavigate = (
+    tab: NavTab,
+    presetUniverse?: Universe | 'all',
+    presetCategory?: string
+  ) => {
     if (tab === 'boutique' && !hasVaultAccess) {
       setActiveTab('inicio');
       return;
     }
     if (presetUniverse) {
       setExplorePreset(hasVaultAccess ? presetUniverse : 'floor');
+    }
+    if (presetCategory !== undefined) {
+      setExploreCategoryPreset(presetCategory);
+    } else if (tab === 'explorar') {
+      setExploreCategoryPreset('Todas');
     }
     setActiveTab(tab);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -305,29 +332,47 @@ export default function App() {
   const handleApplyVoiceOrSearch = (query: string) => {
     setSearchQuery(query);
     setExplorePreset(hasVaultAccess ? 'all' : 'floor');
+    setExploreCategoryPreset('Todas');
     setActiveTab('explorar');
   };
 
-  const visibleCart = cart.filter((ci) => {
-    const product = CATALOG.find((p) => p.id === ci.productId);
-    if (!product) return false;
-    return hasVaultAccess || product.universe === 'floor';
-  });
-  const cartCount = visibleCart.reduce((sum, item) => sum + item.quantity, 0);
-  const vaultProducts = CATALOG.filter((p) => p.universe === 'vault');
+  const visibleCart = useMemo(
+    () =>
+      cart.filter((ci) => {
+        const product = CATALOG.find((p) => p.id === ci.productId);
+        if (!product) return false;
+        return hasVaultAccess || product.universe === 'floor';
+      }),
+    [cart, hasVaultAccess]
+  );
+
+  const cartSummary = useMemo(
+    () => calculateCartTotals(visibleCart, CATALOG, appliedCoupon),
+    [visibleCart, appliedCoupon]
+  );
+
+  const vaultProducts = useMemo(
+    () => CATALOG.filter((p) => p.universe === 'vault'),
+    []
+  );
 
   return (
-    <div className="flex flex-col min-h-screen bg-surface text-on-surface">
+    <div className="flex flex-col min-h-[100dvh] bg-surface text-on-surface relative">
+      {/* Textura editorial fija (sin costo de repintado al scroll) */}
+      <div className="editorial-grain" aria-hidden="true" />
+
       <Header
         activeTab={activeTab}
-        onSelectTab={(tab) => handleNavigate(tab)}
+        activeCategory={exploreCategoryPreset}
+        onSelectTab={handleNavigate}
         universe={universe}
         hasVaultAccess={hasVaultAccess}
         onSelectUniverse={setUniverse}
         onOpenVault={handleOpenVault}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        cartCount={cartCount}
+        cartCount={cartSummary.itemCount}
+        cartSubtotal={cartSummary.subtotal}
         onOpenBag={() => setBagOpen(true)}
         onOpenVoiceSearch={() => setUtilityModal('voice')}
         onOpenQrScanner={() => setUtilityModal('qr')}
@@ -335,9 +380,14 @@ export default function App() {
         onMarkAllRead={() =>
           setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
         }
+        onCopyCoupon={handleCopyCoupon}
       />
 
-      <main className="flex-1 w-full bg-surface">
+      <main
+        id="contenido-principal"
+        tabIndex={-1}
+        className="flex-1 w-full bg-surface focus:outline-none"
+      >
         {activeTab === 'inicio' && (
           <HomeDualHub
             universe={universe}
@@ -360,6 +410,8 @@ export default function App() {
             products={CATALOG}
             hasVaultAccess={hasVaultAccess}
             initialUniverseFilter={explorePreset}
+            initialCategory={exploreCategoryPreset}
+            onCategoryChange={setExploreCategoryPreset}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
             countdown={countdown}
@@ -383,7 +435,10 @@ export default function App() {
 
       <Footer
         hasVaultAccess={hasVaultAccess}
-        onSelectTab={(tab) => handleNavigate(tab)}
+        onSelectTab={handleNavigate}
+        onOpenBag={() => setBagOpen(true)}
+        onOpenQrScanner={() => setUtilityModal('qr')}
+        onCopyCoupon={handleCopyCoupon}
       />
 
       {/* Modales y Bolsa */}
@@ -419,26 +474,39 @@ export default function App() {
         onInspectProduct={setInspectedProduct}
       />
 
-      {/* Aviso rápido (Toast) */}
-      {toastMessage && (
-        <div
-          role="status"
-          className="fixed bottom-6 right-6 z-50 bg-inverse-surface text-inverse-on-surface px-5 py-3 rounded-xl shadow-xl flex items-center gap-3"
-        >
-          <MaterialIcon
-            name="check_circle"
-            className="text-secondary-fixed text-[20px]"
-          />
-          <span className="font-label-md text-label-md">{toastMessage}</span>
-          <button
-            type="button"
-            onClick={() => setBagOpen(true)}
-            className="ml-2 text-secondary-fixed font-label-sm uppercase font-bold hover:underline cursor-pointer"
+      {/* Aviso rápido (Toast editorial) */}
+      <AnimatePresence>
+        {toastState && (
+          <motion.div
+            role="status"
+            aria-live="polite"
+            initial={{ opacity: 0, y: 16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.96 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed bottom-5 right-5 left-5 sm:left-auto z-50 bg-obsidian text-inverse-on-surface pl-4 pr-3 py-3 rounded-full shadow-[0_20px_48px_-12px_rgba(18,17,17,0.55)] ring-1 ring-white/[0.12] flex items-center justify-between sm:justify-start gap-3 max-w-md"
           >
-            Ver bolsa
-          </button>
-        </div>
-      )}
+            <span className="flex items-center gap-2.5 min-w-0">
+              <MaterialIcon
+                name="check_circle"
+                className="text-secondary-fixed text-[19px] shrink-0"
+              />
+              <span className="font-label-md text-[12.5px] truncate">
+                {toastState.message}
+              </span>
+            </span>
+            {toastState.showBagAction && (
+              <button
+                type="button"
+                onClick={() => setBagOpen(true)}
+                className="px-3 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed font-mono text-[10.5px] uppercase font-bold hover:bg-secondary-fixed-dim transition-colors cursor-pointer shrink-0"
+              >
+                Ver bolsa
+              </button>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
