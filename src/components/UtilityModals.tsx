@@ -21,7 +21,7 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
   onInspectProduct,
 }) => {
   const [qrInput, setQrInput] = useState(
-    hasVaultAccess ? 'ONT-AP-0001-GVA' : 'mini-buds-tws'
+    hasVaultAccess ? 'SKU-CD001' : 'sku-001'
   );
 
   if (!mode) return null;
@@ -38,12 +38,12 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
   );
 
   const voiceTerms = hasVaultAccess
-    ? ['Audemars Piguet', 'Hermès', 'Chanel', 'Mini Buds', 'Caja Sorpresa']
-    : ['Mini Buds', 'Anillo', 'Riñonera', 'Soporte Qi2', 'Caja Sorpresa'];
+    ? ['Christian Dior', 'Prada', 'CD001', 'PD001', 'SKU 001']
+    : ['SKU 001', 'SKU 010', 'SKU 025', 'Tenis', 'Sudadera'];
 
   const quickCodes = hasVaultAccess
-    ? ['ONT-AP-0001-GVA', 'ONT-PP-5172-GVA', 'ONT-HM-30-PAR']
-    : ['mini-buds-tws', 'anillo-smart-pulse', 'caja-sorpresa-ontario'];
+    ? ['SKU-CD001', 'SKU-PD001', 'SKU-CD012']
+    : ['sku-001', 'sku-004', 'sku-025'];
 
   return (
     <div
@@ -117,7 +117,7 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
               value={qrInput}
               onChange={(e) => setQrInput(e.target.value)}
               placeholder={
-                hasVaultAccess ? 'Ej. ONT-AP-0001-GVA' : 'Ej. mini-buds-tws'
+                hasVaultAccess ? 'Ej. SKU-CD001 o PD001' : 'Ej. sku-001'
               }
               className="w-full px-4 py-2.5 rounded-xl bg-surface-container-low font-label-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
             />

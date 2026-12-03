@@ -6,46 +6,53 @@ import {
   filterCatalog,
   findCoupon,
   formatCountdown,
+  formatMXN,
   validateCheckoutForm,
 } from './commerce';
 import { Product } from '../types/duality';
 
 const SAMPLE_PRODUCTS: Product[] = [
   {
-    id: 'floor-1',
-    title: 'Mini Buds Pro',
-    brand: 'Ontario Tech',
-    category: 'Tecnología',
+    id: 'tenis-1',
+    title: 'Tenis Runner Sculpt',
+    brand: 'Ontario Calzado',
+    category: 'Calzado',
     universe: 'floor',
-    price: 10,
-    originalPrice: 40,
-    discountPercent: 75,
-    rating: 4.8,
-    reviewCount: 120,
+    price: 700,
+    originalPrice: 1400,
+    discountPercent: 50,
+    rating: 4.9,
+    reviewCount: 140,
     image: '',
-    imageAlt: 'Mini Buds',
-    fallbackIcon: 'headphones',
-    description: 'Auriculares compactos',
+    imageAlt: 'Tenis',
+    fallbackIcon: 'steps',
+    description: 'Tenis urbanos',
     placement: ['flash-grid'],
   },
   {
     id: 'vault-1',
-    title: 'Royal Oak Esqueleto',
-    brand: 'Audemars Piguet',
-    category: 'Relojería',
+    title: 'Mocasines Horsebit 1953',
+    brand: 'Gucci',
+    category: 'Calzado de Lujo',
     universe: 'vault',
-    price: 18900,
+    price: 19500,
     rating: 5.0,
-    reviewCount: 14,
+    reviewCount: 18,
     image: '',
-    imageAlt: 'Audemars',
-    fallbackIcon: 'watch',
-    description: 'Alta relojería suiza',
+    imageAlt: 'Mocasines Gucci',
+    fallbackIcon: 'diamond',
+    description: 'Calzado italiano de lujo',
     placement: ['boutique'],
   },
 ];
 
-test('filterCatalog strictly hides Vault items when hasVaultAccess is false', () => {
+test('formatMXN renders Mexican pesos with MXN suffix cleanly', () => {
+  assert.equal(formatMXN(899), '$899 MXN');
+  assert.equal(formatMXN(19500), '$19,500 MXN');
+  assert.equal(formatMXN(1290.5), '$1,290.50 MXN');
+});
+
+test('filterCatalog strictly hides Vault luxury items when hasVaultAccess is false', () => {
   const publicList = filterCatalog(SAMPLE_PRODUCTS, {
     hasVaultAccess: false,
     universeFilter: 'all',
@@ -54,34 +61,34 @@ test('filterCatalog strictly hides Vault items when hasVaultAccess is false', ()
     sortBy: 'featured',
   });
   assert.equal(publicList.length, 1);
-  assert.equal(publicList[0].id, 'floor-1');
+  assert.equal(publicList[0].id, 'tenis-1');
 
   const vipList = filterCatalog(SAMPLE_PRODUCTS, {
     hasVaultAccess: true,
     universeFilter: 'vault',
     category: 'Todas',
-    brand: 'Audemars Piguet',
+    brand: 'Gucci',
     searchQuery: '',
     sortBy: 'featured',
   });
   assert.equal(vipList.length, 1);
-  assert.equal(vipList[0].brand, 'Audemars Piguet');
+  assert.equal(vipList[0].brand, 'Gucci');
 });
 
-test('calculateCartTotals applies ONTARIO10 coupon and shipping threshold properly', () => {
+test('calculateCartTotals applies ONTARIO10 coupon and MXN shipping threshold properly', () => {
   const { coupon } = findCoupon('ontario10', false);
   assert.ok(coupon);
 
   const totals = calculateCartTotals(
-    [{ productId: 'floor-1', quantity: 2 }],
+    [{ productId: 'tenis-1', quantity: 2 }],
     SAMPLE_PRODUCTS,
     coupon
   );
-  assert.equal(totals.subtotal, 20);
-  assert.equal(totals.discount, 2);
-  assert.equal(totals.shipping, 3.5);
-  assert.equal(totals.total, 21.5);
-  assert.equal(totals.freeShippingRemaining, 30);
+  assert.equal(totals.subtotal, 1400);
+  assert.equal(totals.discount, 140);
+  assert.equal(totals.shipping, 149);
+  assert.equal(totals.total, 1409);
+  assert.equal(totals.freeShippingRemaining, 100);
 });
 
 test('LUJOVIP coupon is rejected without Vault access and accepted with Vault access', () => {
@@ -112,7 +119,7 @@ test('validateCheckoutForm catches empty or malformed fields', () => {
   assert.deepEqual(ok, {});
 });
 
-test('formatCountdown and buildWhatsAppOrderMessage format output cleanly', () => {
+test('formatCountdown and buildWhatsAppOrderMessage include MXN prices and PDF note', () => {
   assert.deepEqual(formatCountdown(3 * 3600 + 5 * 60 + 9), {
     hours: '03',
     minutes: '05',
@@ -120,16 +127,17 @@ test('formatCountdown and buildWhatsAppOrderMessage format output cleanly', () =
   });
 
   const totals = calculateCartTotals(
-    [{ productId: 'floor-1', quantity: 1 }],
+    [{ productId: 'tenis-1', quantity: 1 }],
     SAMPLE_PRODUCTS,
     null
   );
   const msg = buildWhatsAppOrderMessage(
-    [{ product: SAMPLE_PRODUCTS[0], quantity: 1 }],
+    [{ product: SAMPLE_PRODUCTS[0], quantity: 1, selectedVariant: '27 MX' }],
     totals,
-    'Sofía'
+    { orderId: 'ONT-2026-1001', customerName: 'Sofía' }
   );
   assert.ok(msg.includes('Importaciones Ontario'));
-  assert.ok(msg.includes('Mini Buds Pro'));
-  assert.ok(msg.includes('Sofía'));
+  assert.ok(msg.includes('MXN'));
+  assert.ok(msg.includes('PDF'));
+  assert.ok(msg.includes('ONT-2026-1001'));
 });

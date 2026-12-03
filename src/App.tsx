@@ -7,13 +7,11 @@ import { Header } from './components/Header';
 import { HomeDualHub } from './components/HomeDualHub';
 import { MaterialIcon } from './components/MaterialIcon';
 import { ProductModal } from './components/ProductModal';
-import { ProfileView } from './components/ProfileView';
 import { UtilityModals } from './components/UtilityModals';
 import {
   CATALOG,
   INITIAL_CART,
   INITIAL_NOTIFICATIONS,
-  INITIAL_ORDERS,
 } from './data/catalog';
 import {
   CartItem,
@@ -24,24 +22,49 @@ import {
   Product,
   Universe,
 } from './types/duality';
-import { formatCountdown } from './utils/commerce';
+import { formatCountdown, formatMXN } from './utils/commerce';
 import {
   OWNER_WHATSAPP_NUMBER,
   VAULT_STORAGE_KEY,
   evaluateVaultAccess,
 } from './utils/vaultAccess';
+import {
+  applyDocumentSeo,
+  buildSeoMetadata,
+  buildStructuredData,
+} from './utils/seo';
 
-const CART_STORAGE_KEY = 'ontario_cart_v1';
-const ORDERS_STORAGE_KEY = 'ontario_orders_v1';
-const FAVORITES_STORAGE_KEY = 'ontario_favorites_v1';
+const CART_STORAGE_KEY = 'ontario_cart_v3';
+const FAVORITES_STORAGE_KEY = 'ontario_favorites_v3';
 
-function readStoredJson<T>(key: string, fallback: T): T {
+function readStoredCart(): CartItem[] {
   try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
+    const raw = window.localStorage.getItem(CART_STORAGE_KEY);
+    if (!raw) return INITIAL_CART;
+    const parsed = JSON.parse(raw) as CartItem[];
+    if (!Array.isArray(parsed)) return INITIAL_CART;
+    return parsed.filter(
+      (ci) =>
+        ci &&
+        typeof ci.productId === 'string' &&
+        ci.quantity > 0 &&
+        CATALOG.some((p) => p.id === ci.productId)
+    );
   } catch {
-    return fallback;
+    return INITIAL_CART;
+  }
+}
+
+function readStoredFavorites(): string[] {
+  try {
+    const raw = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
+    if (!raw) return ['sku-001', 'sku-004'];
+    const parsed = JSON.parse(raw) as string[];
+    return Array.isArray(parsed)
+      ? parsed.filter((id) => CATALOG.some((p) => p.id === id))
+      : ['sku-001', 'sku-004'];
+  } catch {
+    return ['sku-001', 'sku-004'];
   }
 }
 
@@ -73,9 +96,7 @@ export default function App() {
   const [explorePreset, setExplorePreset] = useState<'all' | Universe>('floor');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const [cart, setCart] = useState<CartItem[]>(() =>
-    readStoredJson<CartItem[]>(CART_STORAGE_KEY, INITIAL_CART)
-  );
+  const [cart, setCart] = useState<CartItem[]>(readStoredCart);
   const [appliedCoupon, setAppliedCoupon] = useState<CouponDefinition | null>(
     null
   );
@@ -85,15 +106,7 @@ export default function App() {
     'voice' | 'qr' | 'certificate' | null
   >(null);
 
-  const [favoriteIds, setFavoriteIds] = useState<string[]>(() =>
-    readStoredJson<string[]>(FAVORITES_STORAGE_KEY, [
-      'mini-buds-tws',
-      'rinonera-cross-tech',
-    ])
-  );
-  const [orders, setOrders] = useState<OrderRecord[]>(() =>
-    readStoredJson<OrderRecord[]>(ORDERS_STORAGE_KEY, INITIAL_ORDERS)
-  );
+  const [favoriteIds, setFavoriteIds] = useState<string[]>(readStoredFavorites);
   const [notifications, setNotifications] = useState<NotificationItem[]>(
     INITIAL_NOTIFICATIONS
   );
@@ -133,12 +146,12 @@ export default function App() {
   }, [favoriteIds]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
-    } catch {
-      // ignore
-    }
-  }, [orders]);
+    const origin = window.location.origin;
+    const pathname = window.location.pathname;
+    const meta = buildSeoMetadata(activeTab, origin, pathname);
+    const jsonLd = buildStructuredData(CATALOG, origin);
+    applyDocumentSeo(meta, jsonLd);
+  }, [activeTab]);
 
   const countdown = formatCountdown(secondsRemaining);
 
@@ -147,15 +160,6 @@ export default function App() {
     window.setTimeout(() => {
       setToastMessage((curr) => (curr === msg ? null : curr));
     }, 2800);
-  };
-
-  const handleUnlockVaultFromWhatsApp = () => {
-    window.localStorage.setItem(VAULT_STORAGE_KEY, OWNER_WHATSAPP_NUMBER);
-    setHasVaultAccess(true);
-    setUniverse('vault');
-    setActiveTab('boutique');
-    showToast('Acceso a El Vault habilitado desde WhatsApp 465 115 1163');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleRevokeVaultAccess = () => {
@@ -168,7 +172,6 @@ export default function App() {
     if (appliedCoupon?.requiresVault) {
       setAppliedCoupon(null);
     }
-    // Limpiar URL si tenía parámetro wa=
     if (window.location.search.includes('wa=')) {
       window.history.replaceState({}, '', window.location.pathname);
     }
@@ -228,7 +231,7 @@ export default function App() {
       }
       return next;
     });
-    showToast('Combo Ontario añadido a tu bolsa');
+    showToast('Conjunto Ontario añadido a tu bolsa');
     setBagOpen(true);
   };
 
@@ -270,14 +273,13 @@ export default function App() {
   };
 
   const handleCompleteOrder = (order: OrderRecord) => {
-    setOrders((prev) => [order, ...prev]);
     setCart([]);
     setAppliedCoupon(null);
     setNotifications((prev) => [
       {
         id: `order-${order.id}`,
-        title: `Pedido #${order.id} confirmado`,
-        detail: order.status,
+        title: `PDF #${order.id} generado (${formatMXN(order.total)})`,
+        detail: 'Envía el archivo PDF por WhatsApp al 465 115 1163 para confirmar tu pedido.',
         time: 'Ahora',
         universe: order.items.some((i) => i.universe === 'vault')
           ? 'vault'
@@ -294,9 +296,7 @@ export default function App() {
       return;
     }
     if (presetUniverse) {
-      setExplorePreset(
-        hasVaultAccess ? presetUniverse : 'floor'
-      );
+      setExplorePreset(hasVaultAccess ? presetUniverse : 'floor');
     }
     setActiveTab(tab);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -315,7 +315,6 @@ export default function App() {
   });
   const cartCount = visibleCart.reduce((sum, item) => sum + item.quantity, 0);
   const vaultProducts = CATALOG.filter((p) => p.universe === 'vault');
-  const favoriteProducts = CATALOG.filter((p) => favoriteIds.includes(p.id));
 
   return (
     <div className="flex flex-col min-h-screen bg-surface text-on-surface">
@@ -378,22 +377,6 @@ export default function App() {
             onAddToCart={handleAddToCart}
             onOpenCertificateModal={() => setUtilityModal('certificate')}
             onRevokeVaultAccess={handleRevokeVaultAccess}
-          />
-        )}
-
-        {activeTab === 'perfil' && (
-          <ProfileView
-            preferredUniverse={universe}
-            hasVaultAccess={hasVaultAccess}
-            onSelectUniverse={setUniverse}
-            onUnlockVaultFromWhatsApp={handleUnlockVaultFromWhatsApp}
-            onRevokeVaultAccess={handleRevokeVaultAccess}
-            favorites={favoriteProducts}
-            orders={orders}
-            onInspectProduct={setInspectedProduct}
-            onAddToCart={handleAddToCart}
-            onToggleFavorite={handleToggleFavorite}
-            onNavigate={(tab) => handleNavigate(tab)}
           />
         )}
       </main>

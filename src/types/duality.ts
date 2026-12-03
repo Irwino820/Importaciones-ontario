@@ -1,6 +1,6 @@
 export type Universe = 'floor' | 'vault';
 
-export type NavTab = 'inicio' | 'explorar' | 'boutique' | 'perfil';
+export type NavTab = 'inicio' | 'explorar' | 'boutique';
 
 export interface VaultPassport {
   tokenId: string;
@@ -58,10 +58,16 @@ export interface CartItem {
 export interface OrderRecord {
   id: string;
   date: string;
+  customerName: string;
+  customerPhone: string;
+  shippingAddress: string;
   items: {
     productId: string;
+    sku?: string;
     title: string;
     brand: string;
+    description?: string;
+    image?: string;
     universe: Universe;
     price: number;
     quantity: number;
@@ -72,9 +78,7 @@ export interface OrderRecord {
   shipping: number;
   total: number;
   couponCode?: string;
-  paymentMethod: string;
-  status: string;
-  shippingAddress: string;
+  pdfFilename: string;
 }
 
 export interface NotificationItem {

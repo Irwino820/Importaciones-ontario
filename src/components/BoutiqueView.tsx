@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { Product } from '../types/duality';
+import { formatMXN } from '../utils/commerce';
 import {
   OWNER_WHATSAPP_DISPLAY,
+  buildOwnerInviteStoreUrl,
   buildOwnerWhatsAppLink,
 } from '../utils/vaultAccess';
 import { MaterialIcon } from './MaterialIcon';
@@ -23,21 +25,36 @@ export const BoutiqueView: React.FC<BoutiqueViewProps> = ({
   onRevokeVaultAccess,
 }) => {
   const [selectedBrand, setSelectedBrand] = useState<string>('Todas');
+  const [skuSearch, setSkuSearch] = useState<string>('');
   const [selectedPassportProduct, setSelectedPassportProduct] =
     useState<Product | null>(vaultProducts[0] ?? null);
+  const [copiedInvite, setCopiedInvite] = useState(false);
+
+  const handleCopyInviteLink = () => {
+    const inviteUrl = buildOwnerInviteStoreUrl(window.location.origin);
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(inviteUrl).catch(() => {});
+    }
+    setCopiedInvite(true);
+    window.setTimeout(() => setCopiedInvite(false), 2400);
+  };
 
   const luxuryBrands = useMemo(() => {
     const names = Array.from(new Set(vaultProducts.map((p) => p.brand)));
     return ['Todas', ...names];
   }, [vaultProducts]);
 
-  const filteredLuxury = useMemo(
-    () =>
-      selectedBrand === 'Todas'
-        ? vaultProducts
-        : vaultProducts.filter((p) => p.brand === selectedBrand),
-    [vaultProducts, selectedBrand]
-  );
+  const filteredLuxury = useMemo(() => {
+    const q = skuSearch.trim().toLowerCase();
+    return vaultProducts.filter((p) => {
+      if (selectedBrand !== 'Todas' && p.brand !== selectedBrand) return false;
+      if (q) {
+        const hay = `${p.title} ${p.brand} ${p.passport?.serial ?? ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [vaultProducts, selectedBrand, skuSearch]);
 
   const vipConciergeUrl = buildOwnerWhatsAppLink(
     'Hola Importaciones Ontario, estoy dentro de El Vault y quiero asesoría personalizada sobre una marca de lujo.'
@@ -68,9 +85,11 @@ export const BoutiqueView: React.FC<BoutiqueViewProps> = ({
 
             <p className="font-body-lg text-body-lg text-surface-variant/90 leading-relaxed">
               Acceso privado habilitado exclusivamente desde el WhatsApp del
-              dueño. Colección reservada de Audemars Piguet, Patek Philippe,
-              Hermès, Chanel, Louis Vuitton, Cartier, Loro Piana y Maison
-              Francis Kurkdjian con autenticidad certificada.
+              dueño. Catálogo completo de <strong>Christian Dior (CD001–CD036)</strong>{' '}
+              y <strong>Prada (PD001–PD036)</strong> a precio de fábrica (todos
+              por debajo de $3,000 MXN) con empaque y etiquetas originales.
+              Orden mínima de 2 piezas de lujo, o sin mínimo al ordenar 12 pares
+              de tenis.
             </p>
           </div>
 
@@ -111,41 +130,72 @@ export const BoutiqueView: React.FC<BoutiqueViewProps> = ({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onRevokeVaultAccess}
-            className="text-body-sm text-outline hover:text-primary transition-colors flex items-center gap-1.5 cursor-pointer"
-          >
-            <MaterialIcon name="lock" className="text-[16px]" />
-            <span>Bloquear vista Vault</span>
-          </button>
+          <div className="flex items-center gap-4 flex-wrap">
+            <button
+              type="button"
+              onClick={handleCopyInviteLink}
+              className="text-body-sm text-tertiary hover:text-primary font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+            >
+              <MaterialIcon
+                name={copiedInvite ? 'check' : 'content_copy'}
+                className="text-[16px]"
+              />
+              <span>
+                {copiedInvite
+                  ? 'Enlace VIP copiado'
+                  : 'Copiar enlace WhatsApp VIP'}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={onRevokeVaultAccess}
+              className="text-body-sm text-outline hover:text-primary transition-colors flex items-center gap-1.5 cursor-pointer"
+            >
+              <MaterialIcon name="lock" className="text-[16px]" />
+              <span>Bloquear vista Vault</span>
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-6">
-          {luxuryBrands.map((brand) => {
-            const active = selectedBrand === brand;
-            return (
-              <button
-                key={brand}
-                type="button"
-                onClick={() => setSelectedBrand(brand)}
-                className={`px-4 py-2 rounded-full font-label-md text-label-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  active
-                    ? 'bg-inverse-surface text-secondary-fixed shadow-sm'
-                    : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high'
-                }`}
-              >
-                {brand}
-              </button>
-            );
-          })}
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-2 mb-6">
+          <div className="flex items-center gap-2 overflow-x-auto">
+            {luxuryBrands.map((brand) => {
+              const active = selectedBrand === brand;
+              return (
+                <button
+                  key={brand}
+                  type="button"
+                  onClick={() => setSelectedBrand(brand)}
+                  className={`px-4 py-2 rounded-full font-label-md text-label-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    active
+                      ? 'bg-inverse-surface text-secondary-fixed shadow-sm'
+                      : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high'
+                  }`}
+                >
+                  {brand}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-2 bg-surface-container-low rounded-full px-4 py-2 w-full sm:w-64">
+            <MaterialIcon name="search" className="text-[18px] text-outline" />
+            <input
+              type="text"
+              aria-label="Buscar por SKU en El Vault"
+              value={skuSearch}
+              onChange={(e) => setSkuSearch(e.target.value)}
+              placeholder="Buscar SKU (CD001, PD001)"
+              className="bg-transparent w-full font-body-sm text-on-surface placeholder:text-outline focus:outline-none"
+            />
+          </div>
         </div>
 
         {/* Cuadrícula de Puras Marcas de Lujo */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredLuxury.map((item) => {
             const reserveUrl = buildOwnerWhatsAppLink(
-              `Hola Importaciones Ontario, me interesa reservar del Vault la pieza: ${item.brand} — ${item.title} ($${item.price.toLocaleString('en-US')}).`
+              `Hola Importaciones Ontario, me interesa reservar del Vault la pieza: ${item.brand} — ${item.title} (${formatMXN(item.price)}).`
             );
             return (
               <div
@@ -197,7 +247,7 @@ export const BoutiqueView: React.FC<BoutiqueViewProps> = ({
                   <div className="flex items-center justify-between gap-3">
                     <div className="tabular-nums">
                       <span className="font-headline-lg text-headline-lg font-serif text-secondary-fixed">
-                        ${item.price.toLocaleString('en-US')}
+                        {formatMXN(item.price)}
                       </span>
                       <span className="block font-body-sm text-body-sm text-surface-variant/70">
                         {item.shippingTag}

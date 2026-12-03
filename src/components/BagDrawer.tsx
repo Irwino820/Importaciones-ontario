@@ -10,8 +10,10 @@ import {
   buildWhatsAppOrderMessage,
   calculateCartTotals,
   findCoupon,
+  formatMXN,
   validateCheckoutForm,
 } from '../utils/commerce';
+import { extractOrderItemSku, generateOrderPdf } from '../utils/pdfReceipt';
 import {
   OWNER_WHATSAPP_DISPLAY,
   buildOwnerWhatsAppLink,
@@ -36,12 +38,6 @@ interface BagDrawerProps {
   onCompleteOrder: (order: OrderRecord) => void;
 }
 
-const PAYMENT_LABELS: Record<'card' | 'spei' | 'cod', string> = {
-  card: 'Tarjeta',
-  spei: 'Transferencia SPEI',
-  cod: 'Pago al recibir',
-};
-
 export const BagDrawer: React.FC<BagDrawerProps> = ({
   open,
   onClose,
@@ -54,20 +50,17 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
   onRemoveItem,
   onCompleteOrder,
 }) => {
-  const [step, setStep] = useState<'bag' | 'checkout' | 'confirmed'>('bag');
+  const [step, setStep] = useState<'bag' | 'pdf-ready'>('bag');
   const [couponInput, setCouponInput] = useState('');
   const [couponError, setCouponError] = useState<string | null>(null);
 
-  const [customerName, setCustomerName] = useState('Camila Mendoza');
-  const [shippingAddress, setShippingAddress] = useState(
-    'Av. Universidad 412, Aguascalientes'
-  );
-  const [phone, setPhone] = useState('4651151163');
-  const [paymentMethod, setPaymentMethod] = useState<'card' | 'spei' | 'cod'>(
-    'card'
-  );
+  const [customerName, setCustomerName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [shippingAddress, setShippingAddress] = useState('');
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [lastOrder, setLastOrder] = useState<OrderRecord | null>(null);
+  const [lastWhatsAppUrl, setLastWhatsAppUrl] = useState<string>('');
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
 
   const detailedItems = useMemo(
     () =>
@@ -98,10 +91,6 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
 
   if (!open) return null;
 
-  const whatsappOrderUrl = buildOwnerWhatsAppLink(
-    buildWhatsAppOrderMessage(detailedItems, totals, customerName)
-  );
-
   const handleApplyCouponSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const { coupon, error } = findCoupon(couponInput, hasVaultAccess);
@@ -114,9 +103,9 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
     setCouponInput('');
   };
 
-  const handleConfirmCheckout = (e: React.FormEvent) => {
+  const handleGeneratePdfAndWhatsApp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (detailedItems.length === 0) return;
+    if (detailedItems.length === 0 || isGeneratingPdf) return;
 
     const errors = validateCheckoutForm({
       customerName,
@@ -128,14 +117,33 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
       return;
     }
     setFormErrors({});
+    setIsGeneratingPdf(true);
+
+    const orderId = `ONT-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+    const nowFormatted = new Date().toLocaleDateString('es-MX', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
 
     const newOrder: OrderRecord = {
-      id: `ONT-2026-${Math.floor(1000 + Math.random() * 9000)}`,
-      date: 'Hoy',
+      id: orderId,
+      date: nowFormatted,
+      customerName: customerName.trim(),
+      customerPhone: phone.trim(),
+      shippingAddress: shippingAddress.trim(),
       items: detailedItems.map((i) => ({
         productId: i.product.id,
+        sku:
+          i.product.passport?.serial ??
+          extractOrderItemSku({
+            productId: i.product.id,
+            title: i.product.title,
+          }),
         title: i.product.title,
         brand: i.product.brand,
+        description: i.product.description,
+        image: i.product.image,
         universe: i.product.universe,
         price: i.product.price,
         quantity: i.quantity,
@@ -146,20 +154,34 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
       shipping: totals.shipping,
       total: totals.total,
       couponCode: appliedCoupon?.code,
-      paymentMethod: PAYMENT_LABELS[paymentMethod],
-      status: totals.hasVaultItems
-        ? 'Autenticado · Preparando custodia privada'
-        : 'Confirmado · Envío 24h en preparación',
-      shippingAddress: `${customerName.trim()} · ${shippingAddress.trim()}`,
+      pdfFilename: `Pedido-Importaciones-Ontario-${orderId}.pdf`,
     };
 
-    setLastOrder(newOrder);
-    onCompleteOrder(newOrder);
-    setStep('confirmed');
+    try {
+      // Generar y descargar el PDF con fotos y descripciones inmediatamente
+      await generateOrderPdf(newOrder);
+
+      // Preparar mensaje de WhatsApp directo al Agente de ventas (4651151163)
+      const waMessage = buildWhatsAppOrderMessage(detailedItems, totals, {
+        orderId: newOrder.id,
+        customerName: newOrder.customerName,
+        customerPhone: newOrder.customerPhone,
+        shippingAddress: newOrder.shippingAddress,
+        couponCode: newOrder.couponCode,
+      });
+      const waUrl = buildOwnerWhatsAppLink(waMessage);
+
+      setLastOrder(newOrder);
+      setLastWhatsAppUrl(waUrl);
+      onCompleteOrder(newOrder);
+      setStep('pdf-ready');
+    } finally {
+      setIsGeneratingPdf(false);
+    }
   };
 
   const handleClose = () => {
-    if (step === 'confirmed') {
+    if (step === 'pdf-ready') {
       setStep('bag');
     }
     onClose();
@@ -184,15 +206,13 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
         <div className="px-6 py-5 border-b border-surface-container flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <MaterialIcon
-              name="shopping_bag"
+              name={step === 'pdf-ready' ? 'picture_as_pdf' : 'shopping_bag'}
               className="text-primary text-[22px]"
             />
             <h2 className="font-headline-md text-headline-md text-on-surface">
-              {step === 'bag'
-                ? 'Tu Bolsa Ontario'
-                : step === 'checkout'
-                ? 'Finalizar Pedido'
-                : 'Pedido Confirmado'}
+              {step === 'pdf-ready'
+                ? 'PDF Listo para WhatsApp'
+                : 'Tu Bolsa Ontario'}
             </h2>
           </div>
           <button
@@ -212,13 +232,13 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
               {totals.shipping === 0 ? (
                 <span className="text-tertiary font-semibold flex items-center gap-1.5">
                   <MaterialIcon name="local_shipping" className="text-[16px]" />
-                  <span>¡Tienes envío asegurado gratis!</span>
+                  <span>¡Tienes envío asegurado gratis a todo México!</span>
                 </span>
               ) : (
                 <span className="text-on-surface-variant tabular-nums">
                   Te faltan{' '}
                   <strong className="text-primary">
-                    ${totals.freeShippingRemaining.toFixed(2)}
+                    {formatMXN(totals.freeShippingRemaining)}
                   </strong>{' '}
                   para envío gratis (o usa <strong>ENVIOGRATIS</strong>)
                 </span>
@@ -237,22 +257,37 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
 
         {/* Contenido */}
         <div className="flex-1 overflow-y-auto p-6">
-          {step === 'confirmed' && lastOrder ? (
-            <div className="flex flex-col items-center text-center gap-4 py-6">
+          {step === 'pdf-ready' && lastOrder ? (
+            <div className="flex flex-col items-center text-center gap-4 py-4">
               <div className="w-16 h-16 rounded-full bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center shadow">
-                <MaterialIcon name="verified" className="text-[32px]" />
+                <MaterialIcon name="picture_as_pdf" className="text-[32px]" />
               </div>
               <span className="font-label-sm text-label-sm uppercase tracking-widest text-tertiary">
-                Recibo Verificado · Importaciones Ontario
+                Nota PDF Descargada · Importaciones Ontario
               </span>
               <h3 className="font-headline-lg text-headline-lg text-on-surface">
-                Pedido #{lastOrder.id}
+                Folio #{lastOrder.id}
               </h3>
-              <p className="font-body-md text-body-md text-on-surface-variant">
-                {lastOrder.status}
+              <p className="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+                Tu archivo{' '}
+                <strong className="text-on-surface break-all">
+                  {lastOrder.pdfFilename}
+                </strong>{' '}
+                se descargó en tu dispositivo. Ahora abre WhatsApp y envíalo al
+                Agente de ventas ({OWNER_WHATSAPP_DISPLAY}) para confirmar
+                existencias y envío.
               </p>
 
-              <div className="w-full bg-surface-container-low rounded-2xl p-4 text-left flex flex-col gap-2.5 mt-2">
+              {/* Resumen del pedido en MXN */}
+              <div className="w-full bg-surface-container-low rounded-2xl p-4 text-left flex flex-col gap-2.5 mt-1">
+                <div className="text-body-sm text-on-surface-variant pb-2 border-b border-surface-container">
+                  <p className="font-semibold text-on-surface">
+                    {lastOrder.customerName}
+                  </p>
+                  <p>{lastOrder.customerPhone}</p>
+                  <p className="truncate">{lastOrder.shippingAddress}</p>
+                </div>
+
                 {lastOrder.items.map((line, i) => (
                   <div
                     key={`${line.productId}-${i}`}
@@ -260,40 +295,78 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                   >
                     <span className="text-on-surface font-medium">
                       {line.quantity} × {line.title}
+                      {line.variant ? ` (${line.variant})` : ''}
                     </span>
                     <span className="font-bold tabular-nums shrink-0">
-                      $
-                      {(line.price * line.quantity).toLocaleString('en-US', {
-                        minimumFractionDigits: line.universe === 'floor' ? 2 : 0,
-                      })}
+                      {formatMXN(line.price * line.quantity)}
                     </span>
                   </div>
                 ))}
+
                 {lastOrder.discount > 0 && (
                   <div className="flex justify-between text-body-sm text-primary tabular-nums">
                     <span>Cupón {lastOrder.couponCode}</span>
-                    <span>-${lastOrder.discount.toFixed(2)}</span>
+                    <span>-{formatMXN(lastOrder.discount)}</span>
                   </div>
                 )}
-                <div className="pt-2 border-t border-surface-container flex justify-between font-label-lg text-on-surface tabular-nums">
-                  <span>Total abonado</span>
+
+                <div className="flex justify-between text-body-sm text-on-surface-variant tabular-nums">
+                  <span>Envío</span>
                   <span>
-                    $
-                    {lastOrder.total.toLocaleString('en-US', {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2,
-                    })}
+                    {lastOrder.shipping === 0
+                      ? 'Gratis'
+                      : formatMXN(lastOrder.shipping)}
+                  </span>
+                </div>
+
+                <div className="pt-2 border-t border-surface-container flex justify-between font-label-lg text-on-surface tabular-nums">
+                  <span>Total MXN</span>
+                  <span className="text-primary font-bold">
+                    {formatMXN(lastOrder.total)}
                   </span>
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={handleClose}
-                className="w-full mt-4 py-3 rounded-xl bg-inverse-surface text-inverse-on-surface font-label-md text-label-md uppercase font-bold cursor-pointer"
-              >
-                Seguir comprando
-              </button>
+              <div className="w-full flex flex-col gap-2.5 mt-2">
+                <a
+                  href={lastWhatsAppUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-3.5 px-5 rounded-xl bg-primary text-on-primary font-label-md text-label-md uppercase font-bold shadow hover:bg-primary-container transition-all flex items-center justify-center gap-2"
+                >
+                  <MaterialIcon name="chat" className="text-[20px]" />
+                  <span>Enviar por WhatsApp ({OWNER_WHATSAPP_DISPLAY})</span>
+                </a>
+
+                <button
+                  type="button"
+                  disabled={isGeneratingPdf}
+                  onClick={async () => {
+                    setIsGeneratingPdf(true);
+                    try {
+                      await generateOrderPdf(lastOrder);
+                    } finally {
+                      setIsGeneratingPdf(false);
+                    }
+                  }}
+                  className="w-full py-3 px-4 rounded-xl bg-surface-container-high text-on-surface font-label-sm uppercase font-bold flex items-center justify-center gap-2 hover:bg-surface-container-highest transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  <MaterialIcon name="download" className="text-[18px]" />
+                  <span>
+                    {isGeneratingPdf
+                      ? 'Generando PDF...'
+                      : 'Volver a descargar PDF'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  className="w-full py-2.5 rounded-xl text-on-surface-variant hover:text-on-surface font-label-sm uppercase font-semibold cursor-pointer"
+                >
+                  Seguir comprando
+                </button>
+              </div>
             </div>
           ) : detailedItems.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center gap-3 py-12">
@@ -305,12 +378,13 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                 Tu bolsa está vacía
               </h3>
               <p className="font-body-md text-body-md text-on-surface-variant max-w-xs">
-                Agrega ofertas relámpago de Importaciones Ontario para aprovechar
-                los descuentos de hoy.
+                Agrega ropa y calzado de Importaciones Ontario para generar tu
+                pedido en PDF y enviarlo por WhatsApp.
               </p>
             </div>
-          ) : step === 'bag' ? (
+          ) : (
             <div className="flex flex-col gap-4">
+              {/* Artículos en la bolsa */}
               {detailedItems.map((item) => {
                 const isVault = item.product.universe === 'vault';
                 return (
@@ -334,7 +408,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                             isVault ? 'text-tertiary' : 'text-primary'
                           }`}
                         >
-                          {isVault ? item.product.brand : 'Ofertas Ontario'}
+                          {isVault ? item.product.brand : item.product.category}
                         </span>
                         <button
                           type="button"
@@ -363,20 +437,13 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
 
                       <div className="flex items-center justify-between mt-2">
                         <span
-                          className={`font-label-lg font-bold tabular-nums ${
+                          className={`font-label-md font-bold tabular-nums ${
                             isVault
                               ? 'font-serif text-tertiary'
                               : 'text-primary'
                           }`}
                         >
-                          $
-                          {(item.product.price * item.quantity).toLocaleString(
-                            'en-US',
-                            {
-                              minimumFractionDigits: isVault ? 0 : 2,
-                              maximumFractionDigits: 2,
-                            }
-                          )}
+                          {formatMXN(item.product.price * item.quantity)}
                         </span>
 
                         <div className="inline-flex items-center gap-1 bg-surface-container-lowest rounded-full p-0.5 shadow-xs">
@@ -419,9 +486,9 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
               })}
 
               {/* Cupón de Descuento */}
-              <div className="mt-2 p-4 rounded-2xl bg-surface-container-low flex flex-col gap-2.5">
+              <div className="p-4 rounded-2xl bg-surface-container-low flex flex-col gap-2.5">
                 <span className="font-label-sm uppercase text-outline">
-                  Código promocional (ej. ONTARIO10, ENVIOGRATIS)
+                  Código promocional (ONTARIO10, ENVIOGRATIS)
                 </span>
                 {appliedCoupon ? (
                   <div className="flex items-center justify-between bg-surface-container-lowest px-3.5 py-2.5 rounded-xl">
@@ -471,185 +538,158 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                   </p>
                 )}
               </div>
-            </div>
-          ) : (
-            <form
-              id="checkout-form"
-              onSubmit={handleConfirmCheckout}
-              noValidate
-              className="flex flex-col gap-4"
-            >
-              <div>
-                <label
-                  htmlFor="checkout-name"
-                  className="font-label-sm uppercase text-outline block mb-1.5"
-                >
-                  Nombre completo
-                </label>
-                <input
-                  id="checkout-name"
-                  type="text"
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl bg-surface-container-low text-on-surface font-body-md focus:outline-none focus:ring-2 focus:ring-primary"
-                />
-                {formErrors.customerName && (
-                  <p role="alert" className="font-body-sm text-error mt-1">
-                    {formErrors.customerName}
-                  </p>
-                )}
-              </div>
 
-              <div>
-                <label
-                  htmlFor="checkout-phone"
-                  className="font-label-sm uppercase text-outline block mb-1.5"
-                >
-                  Teléfono / WhatsApp (10 dígitos)
-                </label>
-                <input
-                  id="checkout-phone"
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl bg-surface-container-low text-on-surface font-body-md focus:outline-none focus:ring-2 focus:ring-primary"
-                />
-                {formErrors.phone && (
-                  <p role="alert" className="font-body-sm text-error mt-1">
-                    {formErrors.phone}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label
-                  htmlFor="checkout-address"
-                  className="font-label-sm uppercase text-outline block mb-1.5"
-                >
-                  Dirección de entrega
-                </label>
-                <input
-                  id="checkout-address"
-                  type="text"
-                  value={shippingAddress}
-                  onChange={(e) => setShippingAddress(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl bg-surface-container-low text-on-surface font-body-md focus:outline-none focus:ring-2 focus:ring-primary"
-                />
-                {formErrors.shippingAddress && (
-                  <p role="alert" className="font-body-sm text-error mt-1">
-                    {formErrors.shippingAddress}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <span className="font-label-sm uppercase text-outline block mb-2">
-                  Método de pago
-                </span>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { id: 'card', label: 'Tarjeta', icon: 'credit_card' },
-                    { id: 'spei', label: 'SPEI', icon: 'account_balance' },
-                    { id: 'cod', label: 'Al recibir', icon: 'local_shipping' },
-                  ].map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() =>
-                        setPaymentMethod(opt.id as 'card' | 'spei' | 'cod')
-                      }
-                      className={`p-3 rounded-xl flex flex-col items-center gap-1 font-label-sm transition-colors cursor-pointer ${
-                        paymentMethod === opt.id
-                          ? 'bg-inverse-surface text-secondary-fixed'
-                          : 'bg-surface-container-low text-on-surface-variant'
-                      }`}
-                    >
-                      <MaterialIcon name={opt.icon} className="text-[20px]" />
-                      <span>{opt.label}</span>
-                    </button>
-                  ))}
+              {/* Datos para la nota PDF y envío por WhatsApp */}
+              <form
+                id="whatsapp-pdf-order-form"
+                onSubmit={handleGeneratePdfAndWhatsApp}
+                noValidate
+                className="p-4 rounded-2xl bg-surface-container-low flex flex-col gap-3"
+              >
+                <div className="flex items-center gap-2">
+                  <MaterialIcon
+                    name="description"
+                    className="text-primary text-[18px]"
+                  />
+                  <span className="font-label-sm uppercase text-on-surface font-bold">
+                    Datos para tu nota PDF (WhatsApp {OWNER_WHATSAPP_DISPLAY})
+                  </span>
                 </div>
-              </div>
-            </form>
+
+                <div>
+                  <label
+                    htmlFor="wa-order-name"
+                    className="font-label-sm uppercase text-outline block mb-1"
+                  >
+                    Nombre completo
+                  </label>
+                  <input
+                    id="wa-order-name"
+                    type="text"
+                    value={customerName}
+                    onChange={(e) => {
+                      setCustomerName(e.target.value);
+                      if (formErrors.customerName) {
+                        setFormErrors((prev) => ({ ...prev, customerName: '' }));
+                      }
+                    }}
+                    placeholder="Ej. Camila Mendoza"
+                    className="w-full px-3.5 py-2 rounded-xl bg-surface-container-lowest text-on-surface font-body-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                  {formErrors.customerName && (
+                    <p role="alert" className="font-body-sm text-error mt-1">
+                      {formErrors.customerName}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="wa-order-phone"
+                    className="font-label-sm uppercase text-outline block mb-1"
+                  >
+                    Tu WhatsApp / Teléfono (10 dígitos)
+                  </label>
+                  <input
+                    id="wa-order-phone"
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => {
+                      setPhone(e.target.value);
+                      if (formErrors.phone) {
+                        setFormErrors((prev) => ({ ...prev, phone: '' }));
+                      }
+                    }}
+                    placeholder="Ej. 4651234567"
+                    className="w-full px-3.5 py-2 rounded-xl bg-surface-container-lowest text-on-surface font-body-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                  {formErrors.phone && (
+                    <p role="alert" className="font-body-sm text-error mt-1">
+                      {formErrors.phone}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="wa-order-address"
+                    className="font-label-sm uppercase text-outline block mb-1"
+                  >
+                    Dirección / Ciudad de entrega
+                  </label>
+                  <input
+                    id="wa-order-address"
+                    type="text"
+                    value={shippingAddress}
+                    onChange={(e) => {
+                      setShippingAddress(e.target.value);
+                      if (formErrors.shippingAddress) {
+                        setFormErrors((prev) => ({
+                          ...prev,
+                          shippingAddress: '',
+                        }));
+                      }
+                    }}
+                    placeholder="Ej. Av. Universidad 412, Aguascalientes"
+                    className="w-full px-3.5 py-2 rounded-xl bg-surface-container-lowest text-on-surface font-body-sm focus:outline-none focus:ring-2 focus:ring-primary"
+                  />
+                  {formErrors.shippingAddress && (
+                    <p role="alert" className="font-body-sm text-error mt-1">
+                      {formErrors.shippingAddress}
+                    </p>
+                  )}
+                </div>
+              </form>
+            </div>
           )}
         </div>
 
-        {/* Pie del Cajón */}
-        {detailedItems.length > 0 && step !== 'confirmed' && (
-          <div className="p-6 border-t border-surface-container bg-surface-container-low flex flex-col gap-3">
-            <div className="flex justify-between font-body-md text-on-surface-variant tabular-nums">
+        {/* Pie del Cajón: SOLO botón de WhatsApp + PDF (sin Tramitar Pedido) */}
+        {detailedItems.length > 0 && step === 'bag' && (
+          <div className="p-6 border-t border-surface-container bg-surface-container-low flex flex-col gap-2.5">
+            <div className="flex justify-between font-body-sm text-on-surface-variant tabular-nums">
               <span>Subtotal</span>
-              <span>
-                $
-                {totals.subtotal.toLocaleString('en-US', {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </span>
+              <span>{formatMXN(totals.subtotal)}</span>
             </div>
             {totals.discount > 0 && (
-              <div className="flex justify-between font-body-md text-primary font-semibold tabular-nums">
+              <div className="flex justify-between font-body-sm text-primary font-semibold tabular-nums">
                 <span>Descuento ({appliedCoupon?.code})</span>
-                <span>-${totals.discount.toFixed(2)}</span>
+                <span>-{formatMXN(totals.discount)}</span>
               </div>
             )}
-            <div className="flex justify-between font-body-md text-on-surface-variant tabular-nums">
+            <div className="flex justify-between font-body-sm text-on-surface-variant tabular-nums">
               <span>Envío asegurado</span>
               <span>
                 {totals.shipping === 0
                   ? 'Gratis'
-                  : `$${totals.shipping.toFixed(2)}`}
+                  : formatMXN(totals.shipping)}
               </span>
             </div>
             <div className="flex justify-between font-headline-md text-headline-md text-on-surface pt-2 border-t border-surface-container tabular-nums">
               <span>Total</span>
-              <span>
-                $
-                {totals.total.toLocaleString('en-US', {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
-              </span>
+              <span className="text-primary">{formatMXN(totals.total)}</span>
             </div>
 
-            {step === 'bag' ? (
-              <div className="flex flex-col gap-2 mt-1">
-                <button
-                  type="button"
-                  onClick={() => setStep('checkout')}
-                  className="w-full py-3.5 px-6 rounded-xl bg-primary text-on-primary font-label-md text-label-md uppercase font-bold shadow hover:bg-primary-container active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <span>Tramitar Pedido</span>
-                  <MaterialIcon name="arrow_forward" className="text-[18px]" />
-                </button>
-                <a
-                  href={whatsappOrderUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full py-2.5 px-4 rounded-xl bg-surface-container-high text-on-surface font-label-sm uppercase font-bold flex items-center justify-center gap-2 hover:bg-surface-container-highest transition-colors"
-                >
-                  <MaterialIcon name="chat" className="text-[16px] text-primary" />
-                  <span>Pedir por WhatsApp ({OWNER_WHATSAPP_DISPLAY})</span>
-                </a>
-              </div>
-            ) : (
-              <div className="flex gap-2 mt-1">
-                <button
-                  type="button"
-                  onClick={() => setStep('bag')}
-                  className="px-4 py-3.5 rounded-xl bg-surface-container-high text-on-surface font-label-md text-label-md uppercase cursor-pointer"
-                >
-                  Volver
-                </button>
-                <button
-                  type="submit"
-                  form="checkout-form"
-                  className="flex-1 py-3.5 px-5 rounded-xl bg-inverse-surface text-secondary-fixed font-label-md text-label-md uppercase font-bold shadow hover:opacity-95 active:scale-95 transition-all cursor-pointer"
-                >
-                  Confirmar y Pagar
-                </button>
-              </div>
-            )}
+            <button
+              type="submit"
+              form="whatsapp-pdf-order-form"
+              disabled={isGeneratingPdf}
+              className="w-full mt-1 py-3.5 px-5 rounded-xl bg-primary text-on-primary font-label-md text-label-md uppercase font-bold shadow hover:bg-primary-container active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70"
+            >
+              <MaterialIcon
+                name={isGeneratingPdf ? 'hourglass_top' : 'chat'}
+                className="text-[19px]"
+              />
+              <span>
+                {isGeneratingPdf
+                  ? 'Preparando PDF con fotos...'
+                  : 'Generar PDF y Pedir por WhatsApp'}
+              </span>
+            </button>
+            <p className="text-center font-body-sm text-body-sm text-outline">
+              Se descarga tu pedido en PDF para enviarlo al{' '}
+              <strong>{OWNER_WHATSAPP_DISPLAY}</strong>
+            </p>
           </div>
         )}
       </aside>

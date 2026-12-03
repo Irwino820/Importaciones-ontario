@@ -8,27 +8,39 @@ import {
 export const COUPONS: CouponDefinition[] = [
   {
     code: 'ONTARIO10',
-    description: '10% de descuento en artículos de Ofertas Flash',
+    description: '10% de descuento en ropa y calzado de Ofertas',
     type: 'percent-floor',
     value: 10,
   },
   {
     code: 'ENVIOGRATIS',
-    description: 'Envío estándar gratis en todo tu pedido',
+    description: 'Envío estándar gratis a todo México',
     type: 'free-shipping',
     value: 0,
   },
   {
     code: 'LUJOVIP',
-    description: '5% de cortesía en piezas de El Vault',
+    description: '5% de cortesía en marcas de lujo de El Vault',
     type: 'percent-vault',
     value: 5,
     requiresVault: true,
   },
 ];
 
-export const FREE_SHIPPING_THRESHOLD = 50;
-export const STANDARD_SHIPPING_COST = 3.5;
+export const FREE_SHIPPING_THRESHOLD = 1500;
+export const STANDARD_SHIPPING_COST = 149;
+
+/**
+ * Formats a numeric price in Mexican Pesos (MXN), e.g. "$1,290 MXN".
+ */
+export function formatMXN(amount: number): string {
+  const isWhole = Math.abs(amount - Math.round(amount)) < 0.005;
+  const formatted = amount.toLocaleString('es-MX', {
+    minimumFractionDigits: isWhole ? 0 : 2,
+    maximumFractionDigits: isWhole ? 0 : 2,
+  });
+  return `$${formatted} MXN`;
+}
 
 export interface CartTotals {
   subtotal: number;
@@ -93,9 +105,9 @@ export function calculateCartTotals(
   let discount = 0;
   if (appliedCoupon) {
     if (appliedCoupon.type === 'percent-floor') {
-      discount = Number(((floorSubtotal * appliedCoupon.value) / 100).toFixed(2));
+      discount = Math.round((floorSubtotal * appliedCoupon.value) / 100);
     } else if (appliedCoupon.type === 'percent-vault') {
-      discount = Number(((vaultSubtotal * appliedCoupon.value) / 100).toFixed(2));
+      discount = Math.round((vaultSubtotal * appliedCoupon.value) / 100);
     }
   }
 
@@ -150,17 +162,25 @@ export function filterCatalog(
     if (p.universe === 'vault' && !options.hasVaultAccess) {
       return false;
     }
-    if (options.universeFilter !== 'all' && p.universe !== options.universeFilter) {
+    if (
+      options.universeFilter !== 'all' &&
+      p.universe !== options.universeFilter
+    ) {
       return false;
     }
-    if (options.category && options.category !== 'Todas' && p.category !== options.category) {
+    if (
+      options.category &&
+      options.category !== 'Todas' &&
+      p.category !== options.category
+    ) {
       return false;
     }
     if (options.brand && options.brand !== 'Todas' && p.brand !== options.brand) {
       return false;
     }
     if (q) {
-      const haystack = `${p.title} ${p.brand} ${p.category} ${p.description}`.toLowerCase();
+      const haystack =
+        `${p.title} ${p.brand} ${p.category} ${p.description}`.toLowerCase();
       if (!haystack.includes(q)) return false;
     }
     return true;
@@ -203,10 +223,10 @@ export function validateCheckoutForm(fields: {
   }
   const phoneDigits = fields.phone.replace(/\D/g, '');
   if (phoneDigits.length < 10) {
-    errors.phone = 'Ingresa un número telefónico válido de al menos 10 dígitos.';
+    errors.phone = 'Ingresa tu teléfono o WhatsApp a 10 dígitos.';
   }
   if (fields.shippingAddress.trim().length < 8) {
-    errors.shippingAddress = 'Indica calle, número y ciudad para la entrega.';
+    errors.shippingAddress = 'Indica calle, colonia y ciudad para tu entrega.';
   }
   return errors;
 }
@@ -214,27 +234,44 @@ export function validateCheckoutForm(fields: {
 export function buildWhatsAppOrderMessage(
   items: { product: Product; quantity: number; selectedVariant?: string }[],
   totals: CartTotals,
-  customerName?: string
+  details: {
+    orderId?: string;
+    customerName?: string;
+    customerPhone?: string;
+    shippingAddress?: string;
+    couponCode?: string;
+  }
 ): string {
   const lines = [
-    'Hola Importaciones Ontario, quiero confirmar mi pedido:',
+    `Hola Importaciones Ontario, te envío mi pedido${details.orderId ? ` (Folio #${details.orderId})` : ''}:`,
     '',
     ...items.map((item) => {
-      const variantText = item.selectedVariant ? ` (${item.selectedVariant})` : '';
-      const priceText =
-        item.product.universe === 'vault'
-          ? `$${(item.product.price * item.quantity).toLocaleString('en-US')}`
-          : `$${(item.product.price * item.quantity).toFixed(2)}`;
-      return `• ${item.quantity}x ${item.product.brand} — ${item.product.title}${variantText}: ${priceText}`;
+      const variantText = item.selectedVariant
+        ? ` · ${item.selectedVariant}`
+        : '';
+      return `• ${item.quantity}x ${item.product.brand} — ${item.product.title}${variantText}: ${formatMXN(item.product.price * item.quantity)}`;
     }),
     '',
-    `Subtotal: $${totals.subtotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
+    `Subtotal: ${formatMXN(totals.subtotal)}`,
     ...(totals.discount > 0
-      ? [`Descuento: -$${totals.discount.toFixed(2)}`]
+      ? [
+          `Descuento${details.couponCode ? ` (${details.couponCode})` : ''}: -${formatMXN(totals.discount)}`,
+        ]
       : []),
-    `Envío: ${totals.shipping === 0 ? 'Gratis' : `$${totals.shipping.toFixed(2)}`}`,
-    `Total: $${totals.total.toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
-    ...(customerName?.trim() ? [`Cliente: ${customerName.trim()}`] : []),
+    `Envío: ${totals.shipping === 0 ? 'Gratis' : formatMXN(totals.shipping)}`,
+    `TOTAL A PAGAR: ${formatMXN(totals.total)}`,
+    '',
+    ...(details.customerName?.trim()
+      ? [`Nombre: ${details.customerName.trim()}`]
+      : []),
+    ...(details.customerPhone?.trim()
+      ? [`Teléfono: ${details.customerPhone.trim()}`]
+      : []),
+    ...(details.shippingAddress?.trim()
+      ? [`Dirección: ${details.shippingAddress.trim()}`]
+      : []),
+    '',
+    'Adjunto el archivo PDF generado con el detalle completo de mi pedido.',
   ];
   return lines.join('\n');
 }

@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { NavTab, NotificationItem, Universe } from '../types/duality';
-import { USER_AVATAR_URL } from '../data/catalog';
+import { LOGO_PATH } from '../utils/seo';
 import { MaterialIcon } from './MaterialIcon';
-import { SafeImage } from './SafeImage';
 
 interface HeaderProps {
   activeTab: NavTab;
@@ -46,27 +45,32 @@ export const Header: React.FC<HeaderProps> = ({
 
   const navItems: { id: NavTab; label: string; icon: string }[] = [
     { id: 'inicio', label: 'Inicio', icon: 'storefront' },
-    { id: 'explorar', label: 'Explorar', icon: 'explore' },
+    { id: 'explorar', label: 'Catálogo', icon: 'checkroom' },
     ...(hasVaultAccess
       ? [{ id: 'boutique' as NavTab, label: 'El Vault', icon: 'diamond' }]
       : []),
-    { id: 'perfil', label: 'Perfil', icon: 'person' },
   ];
 
   return (
     <header className="sticky top-0 inset-x-0 z-50 bg-surface/95 backdrop-blur-xl shadow-[0_1px_12px_rgba(0,0,0,0.05)]">
-      <div className="max-w-7xl mx-auto px-4 md:px-8 h-20 flex items-center justify-between gap-4">
-        {/* Marca + Navegación Principal */}
-        <div className="flex items-center gap-5 shrink-0">
+      <div className="max-w-7xl mx-auto px-3 sm:px-4 md:px-8 h-18 sm:h-20 flex items-center justify-between gap-2 sm:gap-4">
+        {/* Marca + Navegación Principal (SIN perfiles) */}
+        <div className="flex items-center gap-3 sm:gap-5 min-w-0">
           <button
             type="button"
             onClick={() => onSelectTab('inicio')}
-            className="flex items-center gap-2.5 shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
+            aria-label="Importaciones Ontario — Ir al inicio"
+            className="flex items-center gap-2 sm:gap-3 min-w-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl"
           >
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-inverse-surface flex items-center justify-center text-secondary-fixed shadow-sm shrink-0">
-              <MaterialIcon name="contrast" className="text-[18px]" />
-            </div>
-            <span className="font-headline-lg text-[19px] xl:text-[21px] tracking-tight text-on-surface font-bold whitespace-nowrap">
+            <span className="w-10 h-10 sm:w-[52px] sm:h-[52px] rounded-xl bg-white border border-surface-container-high/90 shadow-xs overflow-hidden flex items-center justify-center shrink-0">
+              <img
+                src={LOGO_PATH}
+                alt="Logo de Importaciones Ontario"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover object-center"
+              />
+            </span>
+            <span className="font-headline-lg text-[15px] sm:text-[18px] xl:text-[20px] tracking-tight text-on-surface font-bold truncate sm:whitespace-nowrap">
               Importaciones Ontario
             </span>
           </button>
@@ -102,9 +106,9 @@ export const Header: React.FC<HeaderProps> = ({
           </nav>
         </div>
 
-        {/* Buscador + Selector de Universo (El botón VAULT SOLO existe con acceso desde WhatsApp 4651151163) */}
+        {/* Buscador + Selector de Universo (El botón VAULT SOLO aparece con acceso desde WhatsApp 4651151163) */}
         <div className="flex items-center gap-3 shrink-0">
-          <div className="hidden sm:flex w-48 md:w-60 items-center h-10 px-3.5 rounded-full bg-surface-container-low">
+          <div className="hidden sm:flex w-52 md:w-64 items-center h-10 px-3.5 rounded-full bg-surface-container-low">
             <MaterialIcon
               name="search"
               className="text-outline text-[18px] mr-2 shrink-0"
@@ -122,8 +126,8 @@ export const Header: React.FC<HeaderProps> = ({
                   onSelectTab('explorar');
                 }
               }}
-              placeholder="Buscar en Ontario..."
-              aria-label="Buscar en Importaciones Ontario"
+              placeholder="Buscar ropa o calzado..."
+              aria-label="Buscar ropa o calzado en Importaciones Ontario"
               className="w-full min-w-0 bg-transparent font-body-sm text-body-sm text-on-surface placeholder:text-outline focus:outline-none rounded"
             />
             {searchQuery && (
@@ -189,13 +193,13 @@ export const Header: React.FC<HeaderProps> = ({
           )}
         </div>
 
-        {/* Acciones de Utilidad */}
-        <div className="flex items-center gap-2.5 shrink-0 relative">
+        {/* Acciones de Utilidad (Solo Notificaciones y Bolsa — SIN perfil) */}
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 relative">
           <button
             type="button"
             aria-label="Notificaciones"
             onClick={() => setNotifOpen((prev) => !prev)}
-            className="relative w-10 h-10 flex items-center justify-center rounded-full bg-surface-container-low text-on-surface-variant hover:text-primary transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="relative w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-full bg-surface-container-low text-on-surface-variant hover:text-primary transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <MaterialIcon name="notifications" className="text-[20px]" />
             {unreadCount > 0 && (
@@ -214,7 +218,7 @@ export const Header: React.FC<HeaderProps> = ({
               <div className="absolute right-0 top-13 w-80 bg-surface-container-lowest rounded-2xl shadow-2xl p-4 z-50 border border-surface-container-high">
                 <div className="flex items-center justify-between pb-3 mb-2 border-b border-surface-container">
                   <span className="font-label-lg text-label-lg text-on-surface font-bold">
-                    Alertas Ontario
+                    Avisos Ontario
                   </span>
                   {unreadCount > 0 && (
                     <button
@@ -222,7 +226,7 @@ export const Header: React.FC<HeaderProps> = ({
                       onClick={onMarkAllRead}
                       className="font-label-sm text-label-sm text-primary hover:underline cursor-pointer"
                     >
-                      Marcar leídas
+                      Marcar leídos
                     </button>
                   )}
                 </div>
@@ -267,34 +271,22 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             aria-label="Bolsa de compras"
             onClick={onOpenBag}
-            className="relative w-10 h-10 flex items-center justify-center rounded-full bg-surface-container-low text-on-surface-variant hover:text-primary transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="relative h-9 sm:h-10 px-2.5 sm:px-4 flex items-center justify-center gap-1.5 sm:gap-2 rounded-full bg-surface-container-low text-on-surface hover:text-primary transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <MaterialIcon name="shopping_bag" className="text-[20px]" />
+            <span className="hidden sm:inline font-label-md text-label-md">
+              Bolsa
+            </span>
             {cartCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-on-primary font-label-sm text-[10px] flex items-center justify-center leading-none font-bold tabular-nums">
+              <span className="min-w-[20px] h-[20px] px-1 rounded-full bg-primary text-on-primary font-label-sm text-[10px] flex items-center justify-center leading-none font-bold tabular-nums">
                 {cartCount}
               </span>
             )}
           </button>
-
-          <button
-            type="button"
-            aria-label="Ir a Perfil"
-            onClick={() => onSelectTab('perfil')}
-            className="w-10 h-10 flex items-center justify-center cursor-pointer rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            <div className="w-9 h-9 rounded-full overflow-hidden ring-2 ring-surface-container-high">
-              <SafeImage
-                src={USER_AVATAR_URL}
-                alt="Perfil de cliente Importaciones Ontario"
-                fallbackIcon="person"
-              />
-            </div>
-          </button>
         </div>
       </div>
 
-      {/* Navegación móvil */}
+      {/* Navegación móvil (SIN perfiles) */}
       <div className="lg:hidden border-t border-surface-container px-4 py-2 flex items-center justify-around gap-1 bg-surface">
         {navItems.map((item) => {
           const isActive = activeTab === item.id;

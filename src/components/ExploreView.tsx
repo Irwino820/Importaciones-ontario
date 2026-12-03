@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Product, Universe } from '../types/duality';
-import { SortOption, filterCatalog } from '../utils/commerce';
+import { SortOption, filterCatalog, formatMXN } from '../utils/commerce';
 import { MaterialIcon } from './MaterialIcon';
 import { SafeImage } from './SafeImage';
 
@@ -90,8 +90,8 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
           </h1>
           <p className="font-body-lg text-body-lg text-on-surface-variant">
             {hasVaultAccess
-              ? 'Alterna libremente entre liquidaciones flash de importación y piezas exclusivas de marcas de lujo en El Vault.'
-              : 'Descubre lotes de importación directa en tecnología, wearables, moda urbana y cajas sorpresa con envío rápido.'}
+              ? 'Alterna libremente entre ropa y calzado de importación directa y piezas exclusivas de marcas de lujo en El Vault.'
+              : 'Descubre ropa urbana, calzado de importación directa y accesorios en pesos mexicanos (MXN) con envío rápido a todo México.'}
           </p>
         </div>
 
@@ -333,14 +333,11 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                         isVault ? 'font-serif text-tertiary' : 'text-primary'
                       }`}
                     >
-                      $
-                      {isVault
-                        ? item.price.toLocaleString('en-US')
-                        : item.price.toFixed(2)}
+                      {formatMXN(item.price)}
                     </span>
                     {item.originalPrice && (
                       <span className="block font-body-sm text-body-sm text-outline line-through">
-                        ${item.originalPrice.toFixed(2)}
+                        {formatMXN(item.originalPrice)}
                       </span>
                     )}
                   </div>

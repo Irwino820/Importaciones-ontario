@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Product } from '../types/duality';
+import { formatMXN } from '../utils/commerce';
 import {
   OWNER_WHATSAPP_DISPLAY,
   buildOwnerWhatsAppLink,
@@ -36,7 +37,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
   const isVault = product.universe === 'vault';
   const whatsappProductUrl = buildOwnerWhatsAppLink(
-    `Hola Importaciones Ontario, me interesa el artículo: ${product.brand} — ${product.title}${selectedVariant ? ` (${selectedVariant})` : ''} por $${isVault ? product.price.toLocaleString('en-US') : product.price.toFixed(2)}.`
+    `Hola Importaciones Ontario, me interesa el artículo: ${product.brand} — ${product.title}${selectedVariant ? ` (${selectedVariant})` : ''} por ${formatMXN(product.price)}.`
   );
 
   return (
@@ -129,20 +130,17 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
             <div className="flex items-baseline gap-3 tabular-nums">
               <span
-                className={`font-headline-xl text-[32px] font-bold ${
+                className={`font-headline-xl text-[30px] font-bold ${
                   isVault
                     ? 'font-serif text-secondary-fixed'
                     : 'text-primary'
                 }`}
               >
-                $
-                {isVault
-                  ? product.price.toLocaleString('en-US')
-                  : product.price.toFixed(2)}
+                {formatMXN(product.price)}
               </span>
               {product.originalPrice && (
                 <span className="font-body-lg text-body-lg text-outline line-through">
-                  ${product.originalPrice.toFixed(2)}
+                  {formatMXN(product.originalPrice)}
                 </span>
               )}
             </div>
@@ -163,7 +161,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                     isVault ? 'text-surface-variant/80' : 'text-outline'
                   }`}
                 >
-                  Seleccionar presentación
+                  Seleccionar talla / presentación
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {product.variants.map((variant) => {
