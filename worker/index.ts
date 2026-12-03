@@ -1332,6 +1332,15 @@ export default {
     ctx: ExecutionContext
   ): Promise<Response> {
     const url = new URL(request.url);
+
+    // Canonical redirect: www.importacionesontario.com -> https://importacionesontario.com
+    if (url.hostname === 'www.importacionesontario.com') {
+      const target = new URL(request.url);
+      target.protocol = 'https:';
+      target.hostname = 'importacionesontario.com';
+      return Response.redirect(target.toString(), 301);
+    }
+
     if (url.pathname.startsWith('/api/')) {
       try {
         return await handleApiRequest(request, env, ctx);

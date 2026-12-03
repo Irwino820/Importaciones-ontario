@@ -3,6 +3,17 @@
   "name": "importaciones-ontario",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-02",
+  "workers_dev": true,
+  "routes": [
+    {
+      "pattern": "importacionesontario.com",
+      "custom_domain": true
+    },
+    {
+      "pattern": "www.importacionesontario.com",
+      "custom_domain": true
+    }
+  ],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
