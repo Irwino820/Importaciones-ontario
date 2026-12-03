@@ -216,7 +216,12 @@ function drawTableHeader(
   doc.text('IMPORTE (MXN)', colAmountX, y + 6.2, { align: 'right' });
 }
 
-function drawFooter(doc: jsPDF, margin: number, pageWidth: number): void {
+function drawFooter(
+  doc: jsPDF,
+  margin: number,
+  pageWidth: number,
+  whatsappDisplay: string
+): void {
   const footerY = 272;
   doc.setFillColor(49, 48, 48);
   doc.roundedRect(margin, footerY, pageWidth - margin * 2, 16, 3, 3, 'F');
@@ -224,7 +229,7 @@ function drawFooter(doc: jsPDF, margin: number, pageWidth: number): void {
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9.5);
   doc.text(
-    `Enviar este PDF por WhatsApp al Agente de ventas: ${OWNER_WHATSAPP_DISPLAY}`,
+    `Enviar este PDF por WhatsApp al Agente de ventas: ${whatsappDisplay}`,
     pageWidth / 2,
     footerY + 6.8,
     { align: 'center' }
@@ -246,7 +251,8 @@ function drawFooter(doc: jsPDF, margin: number, pageWidth: number): void {
  */
 export function buildOrderPdfDoc(
   order: OrderRecord,
-  assets?: PdfAssetsMap
+  assets?: PdfAssetsMap,
+  whatsappDisplay: string = OWNER_WHATSAPP_DISPLAY
 ): jsPDF {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -334,12 +340,12 @@ export function buildOrderPdfDoc(
     doc.setFont('helvetica', 'bold');
     doc.text('Agente de ventas:', rightInfoX, y + 19.8);
     doc.setFont('helvetica', 'normal');
-    doc.text(OWNER_WHATSAPP_DISPLAY, rightInfoX + 33, y + 19.8);
+    doc.text(whatsappDisplay, rightInfoX + 33, y + 19.8);
   } else {
     doc.setFont('helvetica', 'bold');
     doc.text('Agente de ventas:', rightInfoX, y + 13.5);
     doc.setFont('helvetica', 'normal');
-    doc.text(OWNER_WHATSAPP_DISPLAY, rightInfoX + 33, y + 13.5);
+    doc.text(whatsappDisplay, rightInfoX + 33, y + 13.5);
   }
 
   y += 34;
@@ -387,7 +393,7 @@ export function buildOrderPdfDoc(
     const rowHeight = Math.max(thumbSize + 5, textBlockHeight + 5);
 
     if (y + rowHeight > 258) {
-      drawFooter(doc, margin, pageWidth);
+      drawFooter(doc, margin, pageWidth, whatsappDisplay);
       doc.addPage();
       y = 16;
       drawTableHeader(doc, margin, pageWidth, y);
@@ -483,7 +489,7 @@ export function buildOrderPdfDoc(
   // Ensure summary section fits cleanly above footer
   const summaryBoxHeight = order.discount > 0 ? 36 : 30;
   if (y + summaryBoxHeight > 264) {
-    drawFooter(doc, margin, pageWidth);
+    drawFooter(doc, margin, pageWidth, whatsappDisplay);
     doc.addPage();
     y = 20;
   }
@@ -503,7 +509,7 @@ export function buildOrderPdfDoc(
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.6);
   doc.text(
-    `1. Adjunta y envía este PDF al WhatsApp ${OWNER_WHATSAPP_DISPLAY}.`,
+    `1. Adjunta y envía este PDF al WhatsApp ${whatsappDisplay}.`,
     margin + 4.5,
     y + 12.5
   );
@@ -561,7 +567,7 @@ export function buildOrderPdfDoc(
   });
 
   // Footer WhatsApp Instructions
-  drawFooter(doc, margin, pageWidth);
+  drawFooter(doc, margin, pageWidth, whatsappDisplay);
 
   return doc;
 }
@@ -569,11 +575,14 @@ export function buildOrderPdfDoc(
 /**
  * Preloads real product thumbnails and store logo, generates the formatted PDF
  * order note for Importaciones Ontario in MXN, and triggers an immediate download
- * so the customer can attach it to WhatsApp (465 115 1163).
+ * so the customer can attach it to WhatsApp.
  */
-export async function generateOrderPdf(order: OrderRecord): Promise<Blob> {
+export async function generateOrderPdf(
+  order: OrderRecord,
+  whatsappDisplay: string = OWNER_WHATSAPP_DISPLAY
+): Promise<Blob> {
   const assets = await preloadOrderPdfAssets(order);
-  const doc = buildOrderPdfDoc(order, assets);
+  const doc = buildOrderPdfDoc(order, assets, whatsappDisplay);
   const blob = doc.output('blob');
   doc.save(order.pdfFilename);
   return blob;

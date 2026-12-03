@@ -1,0 +1,1607 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { CATALOG } from '../data/catalog';
+import {
+  CouponDefinition,
+  Product,
+  StoreSettings,
+  Universe,
+} from '../types/duality';
+import {
+  AdminProduct,
+  OwnerUser,
+  createAdminProduct,
+  deleteAdminProduct,
+  fetchAdminProducts,
+  fetchAdminSettings,
+  seedInitialCatalog,
+  updateAdminCoupon,
+  updateAdminProduct,
+  updateAdminProductPrice,
+  updateAdminSettings,
+  uploadProductImageToR2,
+} from '../utils/adminApi';
+import { formatMXN } from '../utils/commerce';
+import { MaterialIcon } from './MaterialIcon';
+import { SafeImage } from './SafeImage';
+
+interface AdminDashboardViewProps {
+  owner: OwnerUser;
+  onLogout: () => void;
+  onBackToStore: () => void;
+  onCatalogMutated: () => void;
+}
+
+interface ProductFormState {
+  id: string;
+  title: string;
+  brand: string;
+  subtitle: string;
+  category: string;
+  universe: Universe;
+  price: string;
+  originalPrice: string;
+  badgeText: string;
+  stockTag: string;
+  shippingTag: string;
+  image: string;
+  imageKey: string;
+  imageAlt: string;
+  description: string;
+  variantsText: string;
+  placement: Product['placement'];
+  active: boolean;
+}
+
+const EMPTY_FORM: ProductFormState = {
+  id: '',
+  title: '',
+  brand: 'Importaciones Ontario',
+  subtitle: 'Catálogo 2026',
+  category: 'Calzado ($250)',
+  universe: 'floor',
+  price: '250',
+  originalPrice: '590',
+  badgeText: '',
+  stockTag: '',
+  shippingTag: 'Envío 24h',
+  image: '',
+  imageKey: '',
+  imageAlt: '',
+  description: '',
+  variantsText: 'Talla 6 (26 MX), Talla 7 (27 MX), Talla 8 (28 MX), Talla 9 (29 MX), Talla 10 (30 MX)',
+  placement: ['discovery'],
+  active: true,
+};
+
+const PLACEMENT_OPTIONS: { id: Product['placement'][number]; label: string }[] = [
+  { id: 'flash-grid', label: 'Ofertas portada' },
+  { id: 'discovery', label: 'Recién llegados' },
+  { id: 'combo', label: 'Conjuntos' },
+  { id: 'boutique', label: 'Salón El Vault' },
+];
+
+function toDatetimeLocalValue(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
+  owner,
+  onLogout,
+  onBackToStore,
+  onCatalogMutated,
+}) => {
+  const [adminSection, setAdminSection] = useState<'inventory' | 'settings'>(
+    'inventory'
+  );
+  const [products, setProducts] = useState<AdminProduct[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  // Configuración dinámica y cupones en Cloudflare D1
+  const [settingsLoading, setSettingsLoading] = useState(true);
+  const [settingsForm, setSettingsForm] = useState<StoreSettings | null>(null);
+  const [flashEndLocal, setFlashEndLocal] = useState('');
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [coupons, setCoupons] = useState<CouponDefinition[]>([]);
+  const [couponDrafts, setCouponDrafts] = useState<
+    Record<string, { description: string; value: string; active: boolean }>
+  >({});
+  const [savingCouponCode, setSavingCouponCode] = useState<string | null>(null);
+
+  const [search, setSearch] = useState('');
+  const [universeFilter, setUniverseFilter] = useState<'all' | Universe>('all');
+
+  // Inline price edits keyed by product ID
+  const [priceDrafts, setPriceDrafts] = useState<
+    Record<string, { price: string; originalPrice: string }>
+  >({});
+  const [savingPriceId, setSavingPriceId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [seeding, setSeeding] = useState(false);
+
+  // Create / Edit drawer state
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState<ProductFormState>(EMPTY_FORM);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [savingProduct, setSavingProduct] = useState(false);
+  const [drawerError, setDrawerError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    document.title = 'Panel Administrativo | Importaciones Ontario';
+    const robots = document.head.querySelector<HTMLMetaElement>(
+      'meta[name="robots"]'
+    );
+    if (robots) {
+      robots.setAttribute('content', 'noindex, nofollow');
+    }
+  }, []);
+
+  const flashStatus = (msg: string) => {
+    setStatusMessage(msg);
+    window.setTimeout(() => {
+      setStatusMessage((curr) => (curr === msg ? null : curr));
+    }, 3400);
+  };
+
+  const loadProducts = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const list = await fetchAdminProducts();
+      setProducts(list);
+      const drafts: Record<string, { price: string; originalPrice: string }> = {};
+      for (const item of list) {
+        drafts[item.id] = {
+          price: String(item.price),
+          originalPrice: item.originalPrice ? String(item.originalPrice) : '',
+        };
+      }
+      setPriceDrafts(drafts);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo cargar el inventario desde SQLite / Cloudflare D1.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadSettingsAndCoupons = async () => {
+    setSettingsLoading(true);
+    try {
+      const data = await fetchAdminSettings();
+      setSettingsForm(data.settings);
+      setFlashEndLocal(toDatetimeLocalValue(data.settings.flashSaleEndsAt));
+      setCoupons(data.coupons);
+      const drafts: Record<
+        string,
+        { description: string; value: string; active: boolean }
+      > = {};
+      for (const c of data.coupons) {
+        drafts[c.code] = {
+          description: c.description,
+          value: String(c.value),
+          active: c.active !== false,
+        };
+      }
+      setCouponDrafts(drafts);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo cargar la configuración desde Cloudflare D1.'
+      );
+    } finally {
+      setSettingsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadProducts();
+    void loadSettingsAndCoupons();
+  }, []);
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!settingsForm || savingSettings) return;
+    setSavingSettings(true);
+    setError(null);
+    try {
+      const isoEnd = flashEndLocal
+        ? new Date(flashEndLocal).toISOString()
+        : settingsForm.flashSaleEndsAt;
+      const saved = await updateAdminSettings({
+        whatsappNumber: settingsForm.whatsappNumber,
+        whatsappDisplay: settingsForm.whatsappDisplay,
+        minWholesalePairs: settingsForm.minWholesalePairs,
+        minLuxuryPieces: settingsForm.minLuxuryPieces,
+        flashSaleEndsAt: isoEnd,
+      });
+      setSettingsForm(saved);
+      setFlashEndLocal(toDatetimeLocalValue(saved.flashSaleEndsAt));
+      onCatalogMutated();
+      flashStatus('Configuración de tienda guardada en Cloudflare D1');
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo guardar la configuración en D1.'
+      );
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  const handleExtendFlashSale = (hours: number) => {
+    const nextIso = new Date(Date.now() + hours * 3600 * 1000).toISOString();
+    setFlashEndLocal(toDatetimeLocalValue(nextIso));
+    setSettingsForm((prev) =>
+      prev ? { ...prev, flashSaleEndsAt: nextIso } : prev
+    );
+  };
+
+  const handleSaveCoupon = async (coupon: CouponDefinition) => {
+    const draft = couponDrafts[coupon.code];
+    if (!draft) return;
+    setSavingCouponCode(coupon.code);
+    setError(null);
+    try {
+      const updated = await updateAdminCoupon(coupon.code, {
+        description: draft.description,
+        value:
+          coupon.type === 'free-shipping' ? 0 : Math.max(0, Number(draft.value) || 0),
+        active: draft.active,
+      });
+      setCoupons((prev) =>
+        prev.map((c) => (c.code === updated.code ? updated : c))
+      );
+      setCouponDrafts((prev) => ({
+        ...prev,
+        [updated.code]: {
+          description: updated.description,
+          value: String(updated.value),
+          active: updated.active !== false,
+        },
+      }));
+      onCatalogMutated();
+      flashStatus(`Cupón ${updated.code} actualizado en Cloudflare D1`);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'No se pudo actualizar el cupón.'
+      );
+    } finally {
+      setSavingCouponCode(null);
+    }
+  };
+
+  const filteredProducts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return products.filter((p) => {
+      if (universeFilter !== 'all' && p.universe !== universeFilter) return false;
+      if (!q) return true;
+      return `${p.id} ${p.title} ${p.brand} ${p.category} ${p.badgeText ?? ''}`
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [products, search, universeFilter]);
+
+  const stats = useMemo(() => {
+    const floorCount = products.filter((p) => p.universe === 'floor').length;
+    const vaultCount = products.filter((p) => p.universe === 'vault').length;
+    const avgPrice =
+      products.length > 0
+        ? Math.round(
+            products.reduce((sum, p) => sum + p.price, 0) / products.length
+          )
+        : 0;
+    return {
+      total: products.length,
+      floorCount,
+      vaultCount,
+      avgPrice,
+    };
+  }, [products]);
+
+  const openCreateDrawer = () => {
+    setEditingId(null);
+    setForm(EMPTY_FORM);
+    setDrawerError(null);
+    setDrawerOpen(true);
+  };
+
+  const openEditDrawer = (item: AdminProduct) => {
+    setEditingId(item.id);
+    setForm({
+      id: item.id,
+      title: item.title,
+      brand: item.brand,
+      subtitle: item.subtitle ?? '',
+      category: item.category,
+      universe: item.universe,
+      price: String(item.price),
+      originalPrice: item.originalPrice ? String(item.originalPrice) : '',
+      badgeText: item.badgeText ?? '',
+      stockTag: item.stockTag ?? '',
+      shippingTag: item.shippingTag ?? 'Envío 24h',
+      image: item.image,
+      imageKey: item.imageKey ?? '',
+      imageAlt: item.imageAlt,
+      description: item.description,
+      variantsText: (item.variants ?? []).join(', '),
+      placement: item.placement ?? [],
+      active: item.active ?? true,
+    });
+    setDrawerError(null);
+    setDrawerOpen(true);
+  };
+
+  const handleImageFileSelected = async (file?: File | null) => {
+    if (!file) return;
+    setDrawerError(null);
+    setUploadingImage(true);
+    try {
+      const uploaded = await uploadProductImageToR2(file);
+      setForm((prev) => ({
+        ...prev,
+        image: uploaded.url,
+        imageKey: uploaded.key,
+        imageAlt: prev.imageAlt || prev.title || file.name,
+      }));
+      flashStatus('Imagen subida a Cloudflare R2');
+    } catch (err) {
+      setDrawerError(
+        err instanceof Error ? err.message : 'Error subiendo imagen a Cloudflare R2.'
+      );
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const handleSaveProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (savingProduct) return;
+
+    const priceNum = Number(form.price);
+    const originalNum = form.originalPrice.trim()
+      ? Number(form.originalPrice)
+      : undefined;
+
+    if (!form.title.trim()) {
+      setDrawerError('Escribe el nombre del artículo.');
+      return;
+    }
+    if (!Number.isFinite(priceNum) || priceNum <= 0) {
+      setDrawerError('Ingresa un precio válido mayor a $0 MXN.');
+      return;
+    }
+    if (!form.image.trim()) {
+      setDrawerError('Sube una imagen a Cloudflare R2 o ingresa una URL.');
+      return;
+    }
+
+    const variants = form.variantsText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const payload: Partial<AdminProduct> = {
+      id: form.id.trim() || undefined,
+      title: form.title.trim(),
+      brand: form.brand.trim() || 'Importaciones Ontario',
+      subtitle: form.subtitle.trim(),
+      category: form.category.trim() || 'Calzado ($250)',
+      universe: form.universe,
+      price: priceNum,
+      originalPrice:
+        originalNum && Number.isFinite(originalNum) && originalNum > 0
+          ? originalNum
+          : undefined,
+      badgeText: form.badgeText.trim(),
+      stockTag: form.stockTag.trim(),
+      shippingTag: form.shippingTag.trim() || 'Envío 24h',
+      image: form.image.trim(),
+      imageKey: form.imageKey.trim(),
+      imageAlt: form.imageAlt.trim() || form.title.trim(),
+      description: form.description.trim(),
+      variants,
+      placement: form.placement,
+      active: form.active,
+    };
+
+    setDrawerError(null);
+    setSavingProduct(true);
+    try {
+      if (editingId) {
+        const updated = await updateAdminProduct(editingId, payload);
+        setProducts((prev) =>
+          prev.map((p) => (p.id === updated.id ? updated : p))
+        );
+        setPriceDrafts((prev) => ({
+          ...prev,
+          [updated.id]: {
+            price: String(updated.price),
+            originalPrice: updated.originalPrice
+              ? String(updated.originalPrice)
+              : '',
+          },
+        }));
+        flashStatus(`Artículo actualizado: ${updated.title}`);
+      } else {
+        const created = await createAdminProduct(payload);
+        setProducts((prev) => [created, ...prev]);
+        setPriceDrafts((prev) => ({
+          ...prev,
+          [created.id]: {
+            price: String(created.price),
+            originalPrice: created.originalPrice
+              ? String(created.originalPrice)
+              : '',
+          },
+        }));
+        flashStatus(`Nuevo artículo publicado: ${created.title}`);
+      }
+      setDrawerOpen(false);
+      onCatalogMutated();
+    } catch (err) {
+      setDrawerError(
+        err instanceof Error ? err.message : 'No se pudo guardar el artículo.'
+      );
+    } finally {
+      setSavingProduct(false);
+    }
+  };
+
+  const handleQuickSavePrice = async (item: AdminProduct) => {
+    const draft = priceDrafts[item.id];
+    if (!draft) return;
+
+    const nextPrice = Number(draft.price);
+    const nextOriginal = draft.originalPrice.trim()
+      ? Number(draft.originalPrice)
+      : null;
+
+    if (!Number.isFinite(nextPrice) || nextPrice <= 0) {
+      setError(`Precio inválido para ${item.title}.`);
+      return;
+    }
+
+    setSavingPriceId(item.id);
+    setError(null);
+    try {
+      const updated = await updateAdminProductPrice(
+        item.id,
+        nextPrice,
+        nextOriginal
+      );
+      setProducts((prev) =>
+        prev.map((p) => (p.id === updated.id ? updated : p))
+      );
+      flashStatus(`Precio actualizado: ${updated.title} → ${formatMXN(updated.price)}`);
+      onCatalogMutated();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'No se pudo actualizar el precio.'
+      );
+    } finally {
+      setSavingPriceId(null);
+    }
+  };
+
+  const handleDeleteProduct = async (item: AdminProduct) => {
+    setError(null);
+    try {
+      await deleteAdminProduct(item.id);
+      setProducts((prev) => prev.filter((p) => p.id !== item.id));
+      setConfirmDeleteId(null);
+      flashStatus(`Artículo eliminado: ${item.title}`);
+      onCatalogMutated();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'No se pudo eliminar el artículo.'
+      );
+    }
+  };
+
+  const handleSeedFromStaticCatalog = async () => {
+    if (seeding) return;
+    setSeeding(true);
+    setError(null);
+    try {
+      const res = await seedInitialCatalog(CATALOG);
+      await loadProducts();
+      onCatalogMutated();
+      flashStatus(
+        `Catálogo sincronizado en SQLite / D1 (${res.inserted} artículos nuevos)`
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo importar el catálogo inicial.'
+      );
+    } finally {
+      setSeeding(false);
+    }
+  };
+
+  const togglePlacement = (slot: Product['placement'][number]) => {
+    setForm((prev) => ({
+      ...prev,
+      placement: prev.placement.includes(slot)
+        ? prev.placement.filter((p) => p !== slot)
+        : [...prev.placement, slot],
+    }));
+  };
+
+  return (
+    <div className="min-h-[100dvh] bg-surface text-on-surface flex flex-col">
+      {/* Header del Panel del Dueño */}
+      <header className="sticky top-0 z-40 bg-obsidian text-inverse-on-surface border-b border-white/[0.08]">
+        <div className="max-w-7xl mx-auto px-4 md:px-8 h-18 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-10 h-10 rounded-xl bg-white overflow-hidden flex items-center justify-center shrink-0">
+              <img
+                src="/favicon.png"
+                alt="Importaciones Ontario"
+                className="w-full h-full object-contain p-0.5"
+              />
+            </span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="font-serif text-[18px] sm:text-[20px] font-bold leading-tight truncate">
+                  Panel Administrativo
+                </h1>
+                <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-fixed/15 text-secondary-fixed font-mono text-[9.5px] uppercase tracking-wider">
+                  <MaterialIcon name="verified_user" className="text-[12px]" />
+                  Dueño
+                </span>
+              </div>
+              <p className="font-mono text-[10.5px] text-surface-variant/65 truncate">
+                {owner.email} · Cloudflare D1 (SQLite) + R2
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={onBackToStore}
+              className="px-3.5 py-2 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-inverse-on-surface font-label-md flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <MaterialIcon name="storefront" className="text-[17px]" />
+              <span className="hidden sm:inline">Ver tienda</span>
+            </button>
+            <button
+              type="button"
+              onClick={onLogout}
+              className="px-3.5 py-2 rounded-full bg-primary hover:bg-primary-container text-on-primary font-label-md flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <MaterialIcon name="logout" className="text-[17px]" />
+              <span className="hidden sm:inline">Salir</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 md:px-8 py-8 flex flex-col gap-7">
+        {/* Métricas Rápidas */}
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="rounded-2xl bg-surface-container-lowest ring-1 ring-on-surface/[0.08] p-5">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-outline block">
+              Total en SQLite / D1
+            </span>
+            <span className="font-mono text-[28px] font-bold text-on-surface mt-1 block tabular-nums">
+              {stats.total}
+            </span>
+          </div>
+          <div className="rounded-2xl bg-surface-container-lowest ring-1 ring-on-surface/[0.08] p-5">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-outline block">
+              Catálogo Público (Ofertas)
+            </span>
+            <span className="font-mono text-[28px] font-bold text-primary mt-1 block tabular-nums">
+              {stats.floorCount}
+            </span>
+          </div>
+          <div className="rounded-2xl bg-surface-container-lowest ring-1 ring-on-surface/[0.08] p-5">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-outline block">
+              El Vault (Lujo Privado)
+            </span>
+            <span className="font-mono text-[28px] font-bold text-tertiary mt-1 block tabular-nums">
+              {stats.vaultCount}
+            </span>
+          </div>
+          <div className="rounded-2xl bg-surface-container-lowest ring-1 ring-on-surface/[0.08] p-5">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-outline block">
+              Precio Promedio
+            </span>
+            <span className="font-mono text-[24px] font-bold text-on-surface mt-1.5 block tabular-nums">
+              {formatMXN(stats.avgPrice)}
+            </span>
+          </div>
+        </section>
+
+        {/* Banner de Migración Inicial si PostgreSQL está vacío */}
+        {!loading && products.length === 0 && !error && (
+          <div className="rounded-2xl bg-obsidian text-inverse-on-surface p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-secondary-fixed block">
+                Base de Datos Lista
+              </span>
+              <h2 className="font-serif text-[22px] font-bold mt-1">
+                Tu catálogo en SQLite / Cloudflare D1 está vacío
+              </h2>
+              <p className="font-body-md text-surface-variant/80 mt-1">
+                Puedes importar los {CATALOG.length} artículos actuales en un
+                clic para comenzar a cambiar precios o subir nuevos productos.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={seeding}
+              onClick={handleSeedFromStaticCatalog}
+              className="px-5 py-3 rounded-full bg-secondary-fixed hover:bg-secondary-fixed-dim text-on-secondary-fixed font-label-md uppercase font-bold whitespace-nowrap cursor-pointer shrink-0 disabled:opacity-60"
+            >
+              {seeding
+                ? 'Importando...'
+                : `Importar ${CATALOG.length} artículos`}
+            </button>
+          </div>
+        )}
+
+        {/* Alertas */}
+        {error && (
+          <div
+            role="alert"
+            className="rounded-2xl bg-error-container text-on-error-container px-5 py-3.5 flex items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-2.5 text-[13.5px] font-medium">
+              <MaterialIcon name="error" className="text-[20px] shrink-0" />
+              <span>{error}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setError(null)}
+              className="text-on-error-container/70 hover:text-on-error-container cursor-pointer"
+            >
+              <MaterialIcon name="close" className="text-[18px]" />
+            </button>
+          </div>
+        )}
+
+        {/* Selector de Sección del Panel */}
+        <section className="flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex p-1 rounded-full bg-surface-container-high ring-1 ring-on-surface/[0.08]">
+            <button
+              type="button"
+              onClick={() => setAdminSection('inventory')}
+              className={`px-4 py-2 rounded-full font-label-md flex items-center gap-2 transition-colors cursor-pointer ${
+                adminSection === 'inventory'
+                  ? 'bg-obsidian text-inverse-on-surface shadow-xs'
+                  : 'text-on-surface-variant hover:text-on-surface'
+              }`}
+            >
+              <MaterialIcon name="inventory_2" className="text-[17px]" />
+              <span>Inventario ({stats.total})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setAdminSection('settings')}
+              className={`px-4 py-2 rounded-full font-label-md flex items-center gap-2 transition-colors cursor-pointer ${
+                adminSection === 'settings'
+                  ? 'bg-obsidian text-inverse-on-surface shadow-xs'
+                  : 'text-on-surface-variant hover:text-on-surface'
+              }`}
+            >
+              <MaterialIcon name="tune" className="text-[17px]" />
+              <span>Configuración y Cupones (D1)</span>
+            </button>
+          </div>
+          {settingsForm && (
+            <span className="font-mono text-[11px] text-outline">
+              WhatsApp activo: {settingsForm.whatsappDisplay} · Mayoreo:{' '}
+              {settingsForm.minWholesalePairs} pares
+            </span>
+          )}
+        </section>
+
+        {adminSection === 'settings' ? (
+          <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* Configuración General de la Tienda (store_settings) */}
+            <form
+              onSubmit={handleSaveSettings}
+              className="lg:col-span-6 rounded-[24px] bg-surface-container-lowest ring-1 ring-on-surface/[0.08] p-6 flex flex-col gap-5 shadow-xs"
+            >
+              <div>
+                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-primary block">
+                  Tabla store_settings · Cloudflare D1
+                </span>
+                <h2 className="font-serif text-[22px] font-bold text-on-surface mt-0.5">
+                  Parámetros de la Tienda
+                </h2>
+                <p className="font-body-sm text-on-surface-variant mt-1">
+                  Todos los números visibles en la tienda (WhatsApp, mínimos de
+                  mayoreo, El Vault y reloj de Venta Flash) se leen en vivo desde
+                  estos campos.
+                </p>
+              </div>
+
+              {settingsLoading || !settingsForm ? (
+                <p className="font-body-sm text-on-surface-variant py-6">
+                  Cargando parámetros desde Cloudflare D1...
+                </p>
+              ) : (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <label className="flex flex-col gap-1">
+                      <span className="font-mono text-[10px] uppercase tracking-wider text-outline">
+                        WhatsApp (10 dígitos)
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={settingsForm.whatsappNumber}
+                        onChange={(e) =>
+                          setSettingsForm((prev) =>
+                            prev
+                              ? { ...prev, whatsappNumber: e.target.value }
+                              : prev
+                          )
+                        }
+                        className="px-3.5 py-2.5 rounded-xl bg-surface-container-low ring-1 ring-on-surface/[0.1] font-mono text-[13px] text-on-surface focus:outline-none focus:ring-primary"
+                      />
+                    </label>
+
+                    <label className="flex flex-col gap-1">
+                      <span className="font-mono text-[10px] uppercase tracking-wider text-outline">
+                        Formato visible
+                      </span>
+                      <input
+                        type="text"
+                        value={settingsForm.whatsappDisplay}
+                        onChange={(e) =>
+                          setSettingsForm((prev) =>
+                            prev
+                              ? { ...prev, whatsappDisplay: e.target.value }
+                              : prev
+                          )
+                        }
+                        className="px-3.5 py-2.5 rounded-xl bg-surface-container-low ring-1 ring-on-surface/[0.1] font-mono text-[13px] text-on-surface focus:outline-none focus:ring-primary"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <label className="flex flex-col gap-1">
+                      <span className="font-mono text-[10px] uppercase tracking-wider text-outline">
+                        Mínimo Mayoreo (pares)
+                      </span>
+                      <input
+                        type="number"
+                        min={1}
+                        step={1}
+                        value={settingsForm.minWholesalePairs}
+                        onChange={(e) =>
+                          setSettingsForm((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  minWholesalePairs: Math.max(
+                                    1,
+                                    Number(e.target.value) || 1
+                                  ),
+                                }
+                              : prev
+                          )
+                        }
+                        className="px-3.5 py-2.5 rounded-xl bg-surface-container-low ring-1 ring-on-surface/[0.1] font-mono text-[13px] font-semibold text-on-surface focus:outline-none focus:ring-primary tabular-nums"
+                      />
+                    </label>
+
+                    <label className="flex flex-col gap-1">
+                      <span className="font-mono text-[10px] uppercase tracking-wider text-outline">
+                        Mínimo El Vault (piezas)
+                      </span>
+                      <input
+                        type="number"
+                        min={1}
+                        step={1}
+                        value={settingsForm.minLuxuryPieces}
+                        onChange={(e) =>
+                          setSettingsForm((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  minLuxuryPieces: Math.max(
+                                    1,
+                                    Number(e.target.value) || 1
+                                  ),
+                                }
+                              : prev
+                          )
+                        }
+                        className="px-3.5 py-2.5 rounded-xl bg-surface-container-low ring-1 ring-on-surface/[0.1] font-mono text-[13px] font-semibold text-on-surface focus:outline-none focus:ring-primary tabular-nums"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    <label className="flex flex-col gap-1">
+                      <span className="font-mono text-[10px] uppercase tracking-wider text-outline">
+                        Cierre del Reloj de Venta Flash
+                      </span>
+                      <input
+                        type="datetime-local"
+                        value={flashEndLocal}
+                        onChange={(e) => setFlashEndLocal(e.target.value)}
+                        className="px-3.5 py-2.5 rounded-xl bg-surface-container-low ring-1 ring-on-surface/[0.1] font-mono text-[13px] text-on-surface focus:outline-none focus:ring-primary"
+                      />
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {[6, 12, 24, 48].map((h) => (
+                        <button
+                          key={h}
+                          type="button"
+                          onClick={() => handleExtendFlashSale(h)}
+                          className="px-3 py-1 rounded-full bg-surface-container-low hover:bg-surface-container-high ring-1 ring-on-surface/[0.08] font-mono text-[11px] text-on-surface-variant cursor-pointer transition-colors"
+                        >
+                          +{h} horas desde ahora
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="pt-2 flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={savingSettings}
+                      className="px-6 py-2.5 rounded-full bg-primary hover:bg-primary-container text-on-primary font-label-md uppercase font-bold shadow-md transition-editorial cursor-pointer disabled:opacity-60"
+                    >
+                      {savingSettings
+                        ? 'Guardando en D1...'
+                        : 'Guardar configuración'}
+                    </button>
+                  </div>
+                </>
+              )}
+            </form>
+
+            {/* Editor de Cupones Promocionales (coupons) */}
+            <div className="lg:col-span-6 rounded-[24px] bg-surface-container-lowest ring-1 ring-on-surface/[0.08] p-6 flex flex-col gap-4 shadow-xs">
+              <div>
+                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-tertiary block">
+                  Tabla coupons · Cloudflare D1
+                </span>
+                <h2 className="font-serif text-[22px] font-bold text-on-surface mt-0.5">
+                  Cupones Promocionales
+                </h2>
+                <p className="font-body-sm text-on-surface-variant mt-1">
+                  Ajusta el porcentaje de descuento, texto o estado activo de
+                  cada cupón. Los cambios se reflejan en el encabezado, pie y
+                  bolsa al instante.
+                </p>
+              </div>
+
+              {settingsLoading ? (
+                <p className="font-body-sm text-on-surface-variant py-6">
+                  Cargando cupones desde Cloudflare D1...
+                </p>
+              ) : (
+                <div className="flex flex-col gap-3.5">
+                  {coupons.map((coupon) => {
+                    const draft = couponDrafts[coupon.code] ?? {
+                      description: coupon.description,
+                      value: String(coupon.value),
+                      active: coupon.active !== false,
+                    };
+                    return (
+                      <div
+                        key={coupon.code}
+                        className="p-4 rounded-2xl bg-surface-container-low/70 ring-1 ring-on-surface/[0.08] flex flex-col gap-3"
+                      >
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-[13px] font-bold text-on-surface">
+                              {coupon.code}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full font-mono text-[9.5px] uppercase font-semibold ${
+                                coupon.requiresVault
+                                  ? 'bg-obsidian text-secondary-fixed'
+                                  : 'bg-primary/10 text-primary'
+                              }`}
+                            >
+                              {coupon.requiresVault
+                                ? 'El Vault'
+                                : coupon.type === 'free-shipping'
+                                ? 'Envío'
+                                : 'Ofertas'}
+                            </span>
+                          </div>
+
+                          <label className="inline-flex items-center gap-2 cursor-pointer font-mono text-[11px] text-on-surface-variant">
+                            <input
+                              type="checkbox"
+                              checked={draft.active}
+                              onChange={(e) =>
+                                setCouponDrafts((prev) => ({
+                                  ...prev,
+                                  [coupon.code]: {
+                                    ...draft,
+                                    active: e.target.checked,
+                                  },
+                                }))
+                              }
+                              className="accent-primary w-4 h-4"
+                            />
+                            <span>{draft.active ? 'Activo' : 'Pausado'}</span>
+                          </label>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                          <input
+                            type="text"
+                            value={draft.description}
+                            onChange={(e) =>
+                              setCouponDrafts((prev) => ({
+                                ...prev,
+                                [coupon.code]: {
+                                  ...draft,
+                                  description: e.target.value,
+                                },
+                              }))
+                            }
+                            aria-label={`Descripción de ${coupon.code}`}
+                            className="sm:col-span-8 px-3 py-2 rounded-xl bg-surface-container-lowest ring-1 ring-on-surface/[0.1] text-[13px] text-on-surface focus:outline-none focus:ring-primary"
+                          />
+
+                          {coupon.type !== 'free-shipping' ? (
+                            <label className="sm:col-span-4 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-container-lowest ring-1 ring-on-surface/[0.1]">
+                              <input
+                                type="number"
+                                min={0}
+                                max={99}
+                                step={1}
+                                value={draft.value}
+                                onChange={(e) =>
+                                  setCouponDrafts((prev) => ({
+                                    ...prev,
+                                    [coupon.code]: {
+                                      ...draft,
+                                      value: e.target.value,
+                                    },
+                                  }))
+                                }
+                                aria-label={`Porcentaje de ${coupon.code}`}
+                                className="w-full bg-transparent font-mono text-[13px] font-bold text-on-surface focus:outline-none tabular-nums"
+                              />
+                              <span className="font-mono text-[12px] text-outline">
+                                %
+                              </span>
+                            </label>
+                          ) : (
+                            <div className="sm:col-span-4 flex items-center justify-center px-3 py-2 rounded-xl bg-surface-container-high/60 font-mono text-[11px] text-on-surface-variant">
+                              Envío promocional
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            disabled={savingCouponCode === coupon.code}
+                            onClick={() => handleSaveCoupon(coupon)}
+                            className="px-4 py-1.5 rounded-full bg-obsidian hover:bg-primary text-inverse-on-surface font-label-sm uppercase font-bold transition-colors cursor-pointer disabled:opacity-60"
+                          >
+                            {savingCouponCode === coupon.code
+                              ? 'Guardando...'
+                              : 'Guardar cupón'}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </section>
+        ) : (
+          <>
+        {/* Barra de Controles */}
+        <section className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[260px]">
+            <div className="flex items-center h-11 px-4 rounded-full bg-surface-container-lowest ring-1 ring-on-surface/[0.1] focus-within:ring-primary w-full sm:w-80">
+              <MaterialIcon name="search" className="text-outline text-[19px] mr-2" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar por nombre, SKU o categoría..."
+                aria-label="Buscar artículos en el panel"
+                className="w-full bg-transparent text-[13.5px] text-on-surface placeholder:text-outline focus:outline-none"
+              />
+            </div>
+
+            <div className="inline-flex p-1 rounded-full bg-surface-container-high ring-1 ring-on-surface/[0.07]">
+              {(['all', 'floor', 'vault'] as const).map((u) => (
+                <button
+                  key={u}
+                  type="button"
+                  onClick={() => setUniverseFilter(u)}
+                  className={`px-3.5 py-1.5 rounded-full font-label-sm uppercase transition-colors cursor-pointer ${
+                    universeFilter === u
+                      ? 'bg-obsidian text-inverse-on-surface'
+                      : 'text-on-surface-variant hover:text-on-surface'
+                  }`}
+                >
+                  {u === 'all' ? 'Todos' : u === 'floor' ? 'Ofertas' : 'El Vault'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            {products.length > 0 && products.length < CATALOG.length && (
+              <button
+                type="button"
+                disabled={seeding}
+                onClick={handleSeedFromStaticCatalog}
+                className="px-4 py-2.5 rounded-full bg-surface-container-lowest ring-1 ring-on-surface/[0.1] hover:ring-on-surface/25 font-label-md text-on-surface cursor-pointer transition-colors"
+              >
+                {seeding ? 'Sincronizando...' : 'Sincronizar base'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={openCreateDrawer}
+              className="group py-2.5 pl-5 pr-2.5 rounded-full bg-primary hover:bg-primary-container text-on-primary font-label-md uppercase font-bold shadow-md flex items-center gap-2.5 active:scale-[0.98] transition-editorial cursor-pointer"
+            >
+              <span>Subir artículo</span>
+              <span className="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center">
+                <MaterialIcon name="add" className="text-[17px]" />
+              </span>
+            </button>
+          </div>
+        </section>
+
+        {/* Lista / Tabla de Inventario con Edición Rápida de Precios */}
+        <section className="rounded-[24px] bg-surface-container-lowest ring-1 ring-on-surface/[0.08] overflow-hidden shadow-xs">
+          {loading ? (
+            <div className="p-12 text-center text-on-surface-variant font-body-md">
+              Cargando inventario desde SQLite / Cloudflare D1...
+            </div>
+          ) : filteredProducts.length === 0 ? (
+            <div className="p-12 text-center flex flex-col items-center gap-2">
+              <MaterialIcon name="inventory_2" className="text-[36px] text-outline" />
+              <p className="font-label-lg text-on-surface">
+                No hay artículos que coincidan con tu búsqueda
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-on-surface/[0.07]">
+              {filteredProducts.map((item) => {
+                const draft = priceDrafts[item.id] ?? {
+                  price: String(item.price),
+                  originalPrice: item.originalPrice
+                    ? String(item.originalPrice)
+                    : '',
+                };
+                const priceChanged =
+                  Number(draft.price) !== item.price ||
+                  (draft.originalPrice.trim()
+                    ? Number(draft.originalPrice)
+                    : undefined) !== item.originalPrice;
+
+                return (
+                  <div
+                    key={item.id}
+                    className="p-4 sm:px-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-surface-container-low/40 transition-colors"
+                  >
+                    {/* Foto + Info */}
+                    <div className="flex items-center gap-4 min-w-0 flex-1">
+                      <div className="w-16 h-16 rounded-xl overflow-hidden bg-surface-container shrink-0 ring-1 ring-on-surface/[0.07]">
+                        <SafeImage
+                          src={item.image}
+                          alt={item.imageAlt}
+                          fallbackIcon={item.fallbackIcon}
+                          darkFallback={item.universe === 'vault'}
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`px-2 py-0.5 rounded-md font-mono text-[10px] uppercase font-semibold ${
+                              item.universe === 'vault'
+                                ? 'bg-obsidian text-secondary-fixed'
+                                : 'bg-primary/10 text-primary'
+                            }`}
+                          >
+                            {item.universe === 'vault' ? 'El Vault' : 'Ofertas'}
+                          </span>
+                          <span className="font-mono text-[11px] text-outline">
+                            {item.id}
+                          </span>
+                          <span className="text-[11px] text-on-surface-variant">
+                            · {item.category}
+                          </span>
+                        </div>
+                        <p className="font-label-lg text-[15px] text-on-surface font-bold truncate mt-0.5">
+                          {item.title}
+                        </p>
+                        <p className="text-[12px] text-outline truncate">
+                          {item.brand}
+                          {item.imageKey ? ' · R2' : ''}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Editor Rápido de Precio + Acciones */}
+                    <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                      <div className="flex items-center gap-2">
+                        <label className="flex flex-col">
+                          <span className="font-mono text-[9.5px] uppercase text-outline mb-0.5">
+                            Precio MXN
+                          </span>
+                          <input
+                            type="number"
+                            min="1"
+                            step="1"
+                            value={draft.price}
+                            onChange={(e) =>
+                              setPriceDrafts((prev) => ({
+                                ...prev,
+                                [item.id]: {
+                                  ...draft,
+                                  price: e.target.value,
+                                },
+                              }))
+                            }
+                            className="w-28 px-3 py-1.5 rounded-xl bg-surface-container-low ring-1 ring-on-surface/[0.1] font-mono text-[13px] font-semibold text-on-surface focus:outline-none focus:ring-primary tabular-nums"
+                          />
+                        </label>
+
+                        <label className="flex flex-col">
+                          <span className="font-mono text-[9.5px] uppercase text-outline mb-0.5">
+                            Antes (opc.)
+                          </span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            value={draft.originalPrice}
+                            placeholder="—"
+                            onChange={(e) =>
+                              setPriceDrafts((prev) => ({
+                                ...prev,
+                                [item.id]: {
+                                  ...draft,
+                                  originalPrice: e.target.value,
+                                },
+                              }))
+                            }
+                            className="w-24 px-3 py-1.5 rounded-xl bg-surface-container-low ring-1 ring-on-surface/[0.1] font-mono text-[13px] text-on-surface-variant focus:outline-none focus:ring-primary tabular-nums"
+                          />
+                        </label>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 self-end">
+                        <button
+                          type="button"
+                          disabled={!priceChanged || savingPriceId === item.id}
+                          onClick={() => handleQuickSavePrice(item)}
+                          className={`px-3.5 py-2 rounded-full font-label-sm uppercase font-bold transition-editorial cursor-pointer ${
+                            priceChanged
+                              ? 'bg-primary text-on-primary hover:bg-primary-container shadow-xs'
+                              : 'bg-surface-container-low text-outline cursor-not-allowed'
+                          }`}
+                        >
+                          {savingPriceId === item.id ? 'Guardando...' : 'Guardar'}
+                        </button>
+
+                        <button
+                          type="button"
+                          aria-label={`Editar ${item.title}`}
+                          onClick={() => openEditDrawer(item)}
+                          className="w-9 h-9 rounded-full bg-surface-container-low hover:bg-surface-container-high flex items-center justify-center text-on-surface cursor-pointer transition-colors"
+                        >
+                          <MaterialIcon name="edit" className="text-[18px]" />
+                        </button>
+
+                        {confirmDeleteId === item.id ? (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteProduct(item)}
+                            className="px-3 py-2 rounded-full bg-error text-on-error font-label-sm uppercase font-bold cursor-pointer"
+                          >
+                            Confirmar
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            aria-label={`Eliminar ${item.title}`}
+                            onClick={() => setConfirmDeleteId(item.id)}
+                            className="w-9 h-9 rounded-full bg-surface-container-low hover:bg-error-container hover:text-on-error-container flex items-center justify-center text-outline cursor-pointer transition-colors"
+                          >
+                            <MaterialIcon
+                              name="delete_outline"
+                              className="text-[18px]"
+                            />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+          </>
+        )}
+      </main>
+
+      {/* Drawer para Subir / Editar Artículo con Cloudflare R2 */}
+      <AnimatePresence>
+        {drawerOpen && (
+          <div
+            className="fixed inset-0 z-50 flex justify-end"
+            role="dialog"
+            aria-modal="true"
+            aria-label={editingId ? 'Editar artículo' : 'Subir nuevo artículo'}
+          >
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setDrawerOpen(false)}
+              className="fixed inset-0 bg-obsidian/65 backdrop-blur-sm"
+            />
+
+            <motion.aside
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+              className="relative z-10 w-full max-w-xl bg-surface h-[100dvh] flex flex-col shadow-2xl border-l border-on-surface/[0.08]"
+            >
+              <div className="px-6 py-5 border-b border-on-surface/[0.08] bg-surface-container-lowest flex items-center justify-between">
+                <div>
+                  <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-primary block">
+                    Cloudflare D1 (SQLite) + Cloudflare R2
+                  </span>
+                  <h2 className="font-serif text-[22px] font-bold text-on-surface">
+                    {editingId ? 'Editar artículo' : 'Subir nuevo artículo'}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Cerrar formulario"
+                  onClick={() => setDrawerOpen(false)}
+                  className="w-9 h-9 rounded-full bg-surface-container-low hover:bg-surface-container-high flex items-center justify-center cursor-pointer"
+                >
+                  <MaterialIcon name="close" className="text-[19px]" />
+                </button>
+              </div>
+
+              <form
+                id="admin-product-form"
+                onSubmit={handleSaveProduct}
+                className="flex-1 overflow-y-auto p-6 flex flex-col gap-5"
+              >
+                {/* Carga de Imagen a Cloudflare R2 */}
+                <div className="p-4 rounded-2xl bg-surface-container-lowest ring-1 ring-on-surface/[0.08] flex flex-col gap-3">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[10.5px] uppercase tracking-wider text-on-surface font-semibold">
+                      Fotografía del artículo (Cloudflare R2)
+                    </span>
+                    {form.imageKey && (
+                      <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700">
+                        Alojado en R2
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-4">
+                    <div className="w-24 h-24 rounded-2xl overflow-hidden bg-surface-container ring-1 ring-on-surface/[0.08] shrink-0">
+                      {form.image ? (
+                        <SafeImage
+                          src={form.image}
+                          alt={form.imageAlt || form.title || 'Vista previa'}
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-outline">
+                          <MaterialIcon name="add_photo_alternate" className="text-[30px]" />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex-1 flex flex-col gap-2">
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="hidden"
+                        onChange={(e) =>
+                          void handleImageFileSelected(e.target.files?.[0])
+                        }
+                      />
+                      <button
+                        type="button"
+                        disabled={uploadingImage}
+                        onClick={() => fileInputRef.current?.click()}
+                        className="w-full py-2.5 px-4 rounded-full bg-obsidian hover:bg-primary text-inverse-on-surface font-label-md uppercase font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+                      >
+                        <MaterialIcon
+                          name={uploadingImage ? 'hourglass_top' : 'cloud_upload'}
+                          className="text-[18px]"
+                        />
+                        <span>
+                          {uploadingImage
+                            ? 'Subiendo a Cloudflare R2...'
+                            : 'Subir foto a Cloudflare R2'}
+                        </span>
+                      </button>
+                      <span className="text-[11.5px] text-outline">
+                        JPG, PNG o WebP (máx. 8 MB). O pega una URL directa abajo:
+                      </span>
+                    </div>
+                  </div>
+
+                  <input
+                    type="text"
+                    value={form.image}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, image: e.target.value }))
+                    }
+                    placeholder="https://cdn.importacionesontario.mx/products/..."
+                    className="w-full px-3.5 py-2 rounded-xl bg-surface-container-low ring-1 ring-on-surface/[0.08] font-mono text-[12px] text-on-surface focus:outline-none focus:ring-primary"
+                  />
+                </div>
+
+                {/* Campos Principales */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="sm:col-span-2">
+                    <label className="font-mono text-[10px] uppercase tracking-wider text-outline block mb-1">
+                      Título del artículo *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={form.title}
+                      onChange={(e) =>
+                        setForm((prev) => ({ ...prev, title: e.target.value }))
+                      }
+                      placeholder="Ej. Tenis Económicos · SKU 055"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-lowest ring-1 ring-on-surface/[0.1] text-[14px] focus:outline-none focus:ring-primary"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-mono text-[10px] uppercase tracking-wider text-outline block mb-1">
+                      Sección *
+                    </label>
+                    <select
+                      value={form.universe}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          universe: e.target.value as Universe,
+                        }))
+                      }
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-lowest ring-1 ring-on-surface/[0.1] text-[14px] focus:outline-none focus:ring-primary"
+                    >
+                      <option value="floor">Ofertas (Público)</option>
+                      <option value="vault">El Vault (Lujo VIP)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="font-mono text-[10px] uppercase tracking-wider text-outline block mb-1">
+                      Categoría *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={form.category}
+                      onChange={(e) =>
+                        setForm((prev) => ({ ...prev, category: e.target.value }))
+                      }
+                      placeholder="Calzado ($250), Ropa, Bolsos y Lujo"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-lowest ring-1 ring-on-surface/[0.1] text-[14px] focus:outline-none focus:ring-primary"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-mono text-[10px] uppercase tracking-wider text-outline block mb-1">
+                      Precio MXN *
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      required
+                      value={form.price}
+                      onChange={(e) =>
+                        setForm((prev) => ({ ...prev, price: e.target.value }))
+                      }
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-lowest ring-1 ring-on-surface/[0.1] font-mono text-[14px] font-bold text-primary focus:outline-none focus:ring-primary"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-mono text-[10px] uppercase tracking-wider text-outline block mb-1">
+                      Precio anterior MXN (opc.)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={form.originalPrice}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          originalPrice: e.target.value,
+                        }))
+                      }
+                      placeholder="590"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-lowest ring-1 ring-on-surface/[0.1] font-mono text-[14px] focus:outline-none focus:ring-primary"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-mono text-[10px] uppercase tracking-wider text-outline block mb-1">
+                      Marca
+                    </label>
+                    <input
+                      type="text"
+                      value={form.brand}
+                      onChange={(e) =>
+                        setForm((prev) => ({ ...prev, brand: e.target.value }))
+                      }
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-lowest ring-1 ring-on-surface/[0.1] text-[14px] focus:outline-none focus:ring-primary"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-mono text-[10px] uppercase tracking-wider text-outline block mb-1">
+                      Badge / SKU visible
+                    </label>
+                    <input
+                      type="text"
+                      value={form.badgeText}
+                      onChange={(e) =>
+                        setForm((prev) => ({ ...prev, badgeText: e.target.value }))
+                      }
+                      placeholder="SKU 055"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-lowest ring-1 ring-on-surface/[0.1] font-mono text-[13px] focus:outline-none focus:ring-primary"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="font-mono text-[10px] uppercase tracking-wider text-outline block mb-1">
+                      Tallas / Variantes (separadas por coma)
+                    </label>
+                    <input
+                      type="text"
+                      value={form.variantsText}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          variantsText: e.target.value,
+                        }))
+                      }
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-lowest ring-1 ring-on-surface/[0.1] text-[13.5px] focus:outline-none focus:ring-primary"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="font-mono text-[10px] uppercase tracking-wider text-outline block mb-1">
+                      Descripción
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={form.description}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          description: e.target.value,
+                        }))
+                      }
+                      placeholder="Describe materiales, tallas disponibles y condiciones..."
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-lowest ring-1 ring-on-surface/[0.1] text-[13.5px] focus:outline-none focus:ring-primary resize-none"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-outline block mb-2">
+                      Ubicación destacada
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {PLACEMENT_OPTIONS.map((opt) => {
+                        const checked = form.placement.includes(opt.id);
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => togglePlacement(opt.id)}
+                            className={`px-3 py-1.5 rounded-full font-label-sm transition-colors cursor-pointer ${
+                              checked
+                                ? 'bg-obsidian text-secondary-fixed'
+                                : 'bg-surface-container-low text-on-surface-variant ring-1 ring-on-surface/[0.08]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+
+                {drawerError && (
+                  <p
+                    role="alert"
+                    className="px-4 py-3 rounded-xl bg-error-container text-on-error-container text-[13px] font-medium"
+                  >
+                    {drawerError}
+                  </p>
+                )}
+              </form>
+
+              <div className="px-6 py-4 border-t border-on-surface/[0.08] bg-surface-container-lowest flex items-center justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(false)}
+                  className="px-5 py-2.5 rounded-full bg-surface-container-low text-on-surface font-label-md cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  form="admin-product-form"
+                  disabled={savingProduct || uploadingImage}
+                  className="px-6 py-2.5 rounded-full bg-primary hover:bg-primary-container text-on-primary font-label-md uppercase font-bold shadow-md cursor-pointer disabled:opacity-60"
+                >
+                  {savingProduct
+                    ? 'Guardando...'
+                    : editingId
+                    ? 'Guardar cambios'
+                    : 'Publicar artículo'}
+                </button>
+              </div>
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Toast de confirmación */}
+      <AnimatePresence>
+        {statusMessage && (
+          <motion.div
+            role="status"
+            aria-live="polite"
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 10 }}
+            className="fixed bottom-5 right-5 z-50 px-5 py-3 rounded-full bg-obsidian text-inverse-on-surface shadow-xl ring-1 ring-white/[0.12] flex items-center gap-2.5 text-[13px] font-medium"
+          >
+            <MaterialIcon
+              name="check_circle"
+              className="text-secondary-fixed text-[18px]"
+            />
+            <span>{statusMessage}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};

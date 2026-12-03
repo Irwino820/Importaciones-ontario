@@ -171,10 +171,12 @@ export function verifyManualWhatsAppInvite(rawInput: string): boolean {
 /**
  * Builds the official WhatsApp chat link to the owner's number (4651151163).
  */
-export function buildOwnerWhatsAppLink(message: string): string {
-  return `https://wa.me/${OWNER_WHATSAPP_E164}?text=${encodeURIComponent(
-    message
-  )}`;
+export function buildOwnerWhatsAppLink(
+  message: string,
+  whatsappE164 = OWNER_WHATSAPP_E164
+): string {
+  const cleanE164 = (whatsappE164 || OWNER_WHATSAPP_E164).replace(/\D/g, '');
+  return `https://wa.me/${cleanE164}?text=${encodeURIComponent(message)}`;
 }
 
 /**

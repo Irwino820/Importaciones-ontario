@@ -56,17 +56,25 @@ export interface CartTotals {
 
 export function findCoupon(
   rawCode: string,
-  hasVaultAccess: boolean
+  hasVaultAccess: boolean,
+  availableCoupons: CouponDefinition[] = COUPONS
 ): { coupon: CouponDefinition | null; error: string | null } {
   const normalized = rawCode.trim().toUpperCase();
   if (!normalized) {
     return { coupon: null, error: 'Ingresa un código de cupón.' };
   }
-  const match = COUPONS.find((c) => c.code === normalized);
+  const activeList = availableCoupons.filter((c) => c.active !== false);
+  const match = activeList.find((c) => c.code.toUpperCase() === normalized);
   if (!match) {
+    const publicCodes = activeList
+      .filter((c) => !c.requiresVault)
+      .map((c) => c.code)
+      .join(' o ');
     return {
       coupon: null,
-      error: `El cupón "${normalized}" no es válido. Prueba ONTARIO10 o ENVIOGRATIS.`,
+      error: publicCodes
+        ? `El cupón "${normalized}" no es válido. Prueba ${publicCodes}.`
+        : `El cupón "${normalized}" no es válido.`,
     };
   }
   if (match.requiresVault && !hasVaultAccess) {
@@ -172,7 +180,7 @@ export function filterCatalog(
     }
     if (q) {
       const haystack =
-        `${p.title} ${p.brand} ${p.category} ${p.description}`.toLowerCase();
+        `${p.id} ${p.title} ${p.brand} ${p.subtitle ?? ''} ${p.category} ${p.description} ${p.passport?.serial ?? ''} ${p.passport?.tokenId ?? ''}`.toLowerCase();
       if (!haystack.includes(q)) return false;
     }
     return true;

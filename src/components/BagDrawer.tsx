@@ -5,6 +5,7 @@ import {
   CouponDefinition,
   OrderRecord,
   Product,
+  StoreSettings,
 } from '../types/duality';
 import {
   buildWhatsAppOrderMessage,
@@ -14,10 +15,7 @@ import {
   validateCheckoutForm,
 } from '../utils/commerce';
 import { extractOrderItemSku, generateOrderPdf } from '../utils/pdfReceipt';
-import {
-  OWNER_WHATSAPP_DISPLAY,
-  buildOwnerWhatsAppLink,
-} from '../utils/vaultAccess';
+import { buildOwnerWhatsAppLink } from '../utils/vaultAccess';
 import { MaterialIcon } from './MaterialIcon';
 import { SafeImage } from './SafeImage';
 
@@ -26,6 +24,8 @@ interface BagDrawerProps {
   onClose: () => void;
   cart: CartItem[];
   products: Product[];
+  settings: StoreSettings;
+  coupons: CouponDefinition[];
   hasVaultAccess: boolean;
   appliedCoupon: CouponDefinition | null;
   onApplyCoupon: (coupon: CouponDefinition | null) => void;
@@ -43,6 +43,8 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
   onClose,
   cart,
   products,
+  settings,
+  coupons,
   hasVaultAccess,
   appliedCoupon,
   onApplyCoupon,
@@ -104,9 +106,21 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, step]);
 
+  const availableCoupons = useMemo(
+    () =>
+      coupons.filter(
+        (c) => c.active !== false && (!c.requiresVault || hasVaultAccess)
+      ),
+    [coupons, hasVaultAccess]
+  );
+
   const handleApplyCouponSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const { coupon, error } = findCoupon(couponInput, hasVaultAccess);
+    const { coupon, error } = findCoupon(
+      couponInput,
+      hasVaultAccess,
+      availableCoupons
+    );
     if (error || !coupon) {
       setCouponError(error ?? 'Cupón inválido.');
       return;
@@ -169,7 +183,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
     };
 
     try {
-      await generateOrderPdf(newOrder);
+      await generateOrderPdf(newOrder, settings.whatsappDisplay);
 
       const waMessage = buildWhatsAppOrderMessage(detailedItems, totals, {
         orderId: newOrder.id,
@@ -177,7 +191,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
         shippingAddress: newOrder.shippingAddress,
         couponCode: newOrder.couponCode,
       });
-      const waUrl = buildOwnerWhatsAppLink(waMessage);
+      const waUrl = buildOwnerWhatsAppLink(waMessage, settings.whatsappE164);
 
       setLastOrder(newOrder);
       setLastWhatsAppUrl(waUrl);
@@ -269,7 +283,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                       {lastOrder.pdfFilename}
                     </strong>{' '}
                     se descargó en tu dispositivo. Ahora abre WhatsApp y envíalo
-                    al Agente de ventas ({OWNER_WHATSAPP_DISPLAY}) para
+                    al Agente de ventas ({settings.whatsappDisplay}) para
                     confirmar existencias y envío.
                   </p>
 
@@ -322,7 +336,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                       className="w-full py-3.5 px-5 rounded-full bg-primary hover:bg-primary-container text-on-primary font-label-md uppercase font-bold shadow-md transition-editorial flex items-center justify-center gap-2"
                     >
                       <MaterialIcon name="chat" className="text-[19px]" />
-                      <span>Enviar por WhatsApp ({OWNER_WHATSAPP_DISPLAY})</span>
+                      <span>Enviar por WhatsApp ({settings.whatsappDisplay})</span>
                     </a>
 
                     <button
@@ -331,7 +345,10 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                       onClick={async () => {
                         setIsGeneratingPdf(true);
                         try {
-                          await generateOrderPdf(lastOrder);
+                          await generateOrderPdf(
+                            lastOrder,
+                            settings.whatsappDisplay
+                          );
                         } finally {
                           setIsGeneratingPdf(false);
                         }
@@ -481,58 +498,61 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                   })}
 
                   {/* Cupón de Descuento */}
-                  <div className="p-4 rounded-2xl bg-surface-container-lowest ring-1 ring-on-surface/[0.07] flex flex-col gap-2.5">
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-outline">
-                      Código promocional (ONTARIO10, ENVIOGRATIS)
-                    </span>
-                    {appliedCoupon ? (
-                      <div className="flex items-center justify-between bg-surface-container-low px-3.5 py-2.5 rounded-xl">
-                        <div>
-                          <span className="font-mono text-[12px] text-primary font-bold block">
-                            {appliedCoupon.code} aplicado
-                          </span>
-                          <span className="font-body-sm text-on-surface-variant">
-                            {appliedCoupon.description}
-                          </span>
+                  {availableCoupons.length > 0 && (
+                    <div className="p-4 rounded-2xl bg-surface-container-lowest ring-1 ring-on-surface/[0.07] flex flex-col gap-2.5">
+                      <span className="font-mono text-[10px] uppercase tracking-wider text-outline">
+                        Código promocional (
+                        {availableCoupons.map((c) => c.code).join(', ')})
+                      </span>
+                      {appliedCoupon ? (
+                        <div className="flex items-center justify-between bg-surface-container-low px-3.5 py-2.5 rounded-xl">
+                          <div>
+                            <span className="font-mono text-[12px] text-primary font-bold block">
+                              {appliedCoupon.code} aplicado
+                            </span>
+                            <span className="font-body-sm text-on-surface-variant">
+                              {appliedCoupon.description}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => onApplyCoupon(null)}
+                            className="text-body-sm text-outline hover:text-error font-semibold cursor-pointer"
+                          >
+                            Quitar
+                          </button>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => onApplyCoupon(null)}
-                          className="text-body-sm text-outline hover:text-error font-semibold cursor-pointer"
+                      ) : (
+                        <form
+                          onSubmit={handleApplyCouponSubmit}
+                          className="flex gap-2"
                         >
-                          Quitar
-                        </button>
-                      </div>
-                    ) : (
-                      <form
-                        onSubmit={handleApplyCouponSubmit}
-                        className="flex gap-2"
-                      >
-                        <input
-                          type="text"
-                          aria-label="Código de cupón"
-                          value={couponInput}
-                          onChange={(e) => {
-                            setCouponInput(e.target.value);
-                            if (couponError) setCouponError(null);
-                          }}
-                          placeholder="Escribe ONTARIO10..."
-                          className="flex-1 min-w-0 px-3.5 py-2 rounded-full bg-surface-container-low ring-1 ring-on-surface/[0.08] text-on-surface font-mono text-[12px] uppercase focus:outline-none focus:ring-primary"
-                        />
-                        <button
-                          type="submit"
-                          className="px-4 py-2 rounded-full bg-obsidian hover:bg-primary text-inverse-on-surface font-label-sm uppercase font-bold cursor-pointer shrink-0 transition-colors"
-                        >
-                          Aplicar
-                        </button>
-                      </form>
-                    )}
-                    {couponError && (
-                      <p role="alert" className="font-body-sm text-error">
-                        {couponError}
-                      </p>
-                    )}
-                  </div>
+                          <input
+                            type="text"
+                            aria-label="Código de cupón"
+                            value={couponInput}
+                            onChange={(e) => {
+                              setCouponInput(e.target.value);
+                              if (couponError) setCouponError(null);
+                            }}
+                            placeholder={`Escribe ${availableCoupons[0].code}...`}
+                            className="flex-1 min-w-0 px-3.5 py-2 rounded-full bg-surface-container-low ring-1 ring-on-surface/[0.08] text-on-surface font-mono text-[12px] uppercase focus:outline-none focus:ring-primary"
+                          />
+                          <button
+                            type="submit"
+                            className="px-4 py-2 rounded-full bg-obsidian hover:bg-primary text-inverse-on-surface font-label-sm uppercase font-bold cursor-pointer shrink-0 transition-colors"
+                          >
+                            Aplicar
+                          </button>
+                        </form>
+                      )}
+                      {couponError && (
+                        <p role="alert" className="font-body-sm text-error">
+                          {couponError}
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                   {/* Datos para la nota PDF y envío por WhatsApp */}
                   <form
@@ -547,8 +567,8 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                         className="text-primary text-[18px]"
                       />
                       <span className="font-mono text-[10.5px] uppercase tracking-wider text-on-surface font-semibold">
-                        Datos para tu nota PDF (WhatsApp {OWNER_WHATSAPP_DISPLAY}
-                        )
+                        Datos para tu nota PDF (WhatsApp{' '}
+                        {settings.whatsappDisplay})
                       </span>
                     </div>
 
@@ -683,7 +703,7 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                 <p className="text-center font-body-sm text-outline">
                   Se descarga tu pedido en PDF para enviarlo al{' '}
                   <strong className="font-mono text-on-surface">
-                    {OWNER_WHATSAPP_DISPLAY}
+                    {settings.whatsappDisplay}
                   </strong>
                 </p>
               </div>

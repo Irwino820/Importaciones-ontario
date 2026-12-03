@@ -1,0 +1,38 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "importaciones-ontario",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-02",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "vars": {
+    "OWNER_EMAIL": "iluevanomunoz@gmail.com",
+    "OWNER_NAME": "Dueño Importaciones Ontario",
+    "R2_PUBLIC_BASE_URL": "https://pub-b944d601c0104b3abe480c2b1409d682.r2.dev",
+    "SESSION_TTL_HOURS": "24"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "importaciones-ontario-db",
+      "database_id": "8eee5db5-256a-4fa7-8632-81552542e47e",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA_BUCKET",
+      "bucket_name": "importaciones-ontario"
+    }
+  ]
+}

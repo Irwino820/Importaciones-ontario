@@ -1,11 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { NavTab, Universe } from '../types/duality';
-import { LOGO_PATH } from '../utils/seo';
 import {
-  OWNER_WHATSAPP_DISPLAY,
-  buildOwnerWhatsAppLink,
-} from '../utils/vaultAccess';
+  CouponDefinition,
+  NavTab,
+  StoreSettings,
+  StorefrontStats,
+  Universe,
+} from '../types/duality';
+import { formatMXN } from '../utils/commerce';
+import { LOGO_PATH } from '../utils/seo';
+import { buildOwnerWhatsAppLink } from '../utils/vaultAccess';
 import { MaterialIcon } from './MaterialIcon';
 
 type PolicyKey = 'envios' | 'cambios' | 'como-pedir' | 'privacidad' | 'terminos';
@@ -20,130 +24,10 @@ interface FooterProps {
   onOpenBag?: () => void;
   onOpenQrScanner?: () => void;
   onCopyCoupon?: (code: string) => void;
+  settings: StoreSettings;
+  stats: StorefrontStats;
+  coupons: CouponDefinition[];
 }
-
-const POLICY_CONTENT: Record<
-  PolicyKey,
-  { eyebrow: string; title: string; points: { heading: string; body: string }[] }
-> = {
-  envios: {
-    eyebrow: 'Logística Nacional · México',
-    title: 'Envíos y Condiciones de Mayoreo',
-    points: [
-      {
-        heading: 'Cobertura a los 32 estados',
-        body: 'Despachamos por paquetería asegurada a toda la República Mexicana con guía rastreable enviada directo a tu WhatsApp.',
-      },
-      {
-        heading: 'Envío gratis desde $1,500 MXN',
-        body: 'Todos los pedidos a partir de $1,500 MXN o aplicando el cupón ENVIOGRATIS cuentan con envío estándar sin costo adicional.',
-      },
-      {
-        heading: 'Sección Económica ($250 MXN el par)',
-        body: 'Los 54 modelos de tenis de importación (SKU 001 a SKU 054) están disponibles en tallas 6 al 10 MX con pedido mínimo de una docena (12 pares surtidos).',
-      },
-    ],
-  },
-  cambios: {
-    eyebrow: 'Respaldo Importaciones Ontario',
-    title: 'Garantía de Calidad y Cambios',
-    points: [
-      {
-        heading: 'Inspección previa al embarque',
-        body: 'Cada par y prenda es revisado antes de empacarse para confirmar talla, SKU exacto, acabados y empaque íntegro.',
-      },
-      {
-        heading: 'Confirmación en tiempo real',
-        body: 'Antes de finalizar tu pago, el agente valida existencias y tallas exactas con base en el folio PDF que generas en la tienda.',
-      },
-      {
-        heading: 'Soporte directo sin intermediarios',
-        body: `Cualquier ajuste de talla o incidencia se atiende de forma personalizada vía WhatsApp en el ${OWNER_WHATSAPP_DISPLAY}.`,
-      },
-    ],
-  },
-  'como-pedir': {
-    eyebrow: 'Guía Rápida · 3 Pasos',
-    title: 'Cómo hacer tu pedido en PDF por WhatsApp',
-    points: [
-      {
-        heading: '1. Selecciona tus modelos y tallas',
-        body: 'Explora el catálogo en pesos mexicanos (MXN), agrega tus tenis o prendas a la bolsa y aplica tu cupón si cuentas con uno.',
-      },
-      {
-        heading: '2. Descarga tu nota PDF con fotos',
-        body: 'En tu bolsa captura tu nombre y ciudad de entrega. El sistema genera un PDF profesional con fotos, SKUs y total desglosado.',
-      },
-      {
-        heading: '3. Envía tu folio por WhatsApp',
-        body: `Pulsa el botón de WhatsApp para enviar tu resumen y adjunta el PDF al ${OWNER_WHATSAPP_DISPLAY} para confirmar existencias y envío.`,
-      },
-    ],
-  },
-  privacidad: {
-    eyebrow: 'Protección de Datos',
-    title: 'Aviso de Privacidad',
-    points: [
-      {
-        heading: 'Uso exclusivo para cotización y entrega',
-        body: 'Los datos ingresados al generar tu nota PDF (nombre y dirección de entrega) se utilizan únicamente para preparar tu documento local y coordinar tu envío.',
-      },
-      {
-        heading: 'Almacenamiento local en tu dispositivo',
-        body: 'Tu bolsa de compras y artículos guardados se conservan en el navegador de tu propio dispositivo; no almacenamos datos bancarios en este sitio.',
-      },
-      {
-        heading: 'Control total del usuario',
-        body: 'Puedes solicitar actualización o eliminación de tu historial de pedidos en cualquier momento escribiendo a nuestro canal oficial de WhatsApp.',
-      },
-    ],
-  },
-  terminos: {
-    eyebrow: 'Condiciones Comerciales',
-    title: 'Términos de Servicio',
-    points: [
-      {
-        heading: 'Precios en Pesos Mexicanos (MXN)',
-        body: 'Todos los precios mostrados en Importaciones Ontario están expresados en MXN y pueden actualizarse conforme a disponibilidad de lote.',
-      },
-      {
-        heading: 'Disponibilidad sujeta a confirmación',
-        body: 'La generación de una nota PDF no aparta inventario de forma automática; el apartado se confirma al recibir validación del agente de ventas.',
-      },
-      {
-        heading: 'Cupones promocionales',
-        body: 'Los códigos como ONTARIO10 y ENVIOGRATIS aplican bajo las condiciones vigentes mostradas en tu bolsa antes de descargar la nota PDF.',
-      },
-    ],
-  },
-};
-
-const TRUST_PILLARS = [
-  {
-    icon: 'local_shipping',
-    eyebrow: 'Cobertura Nacional',
-    title: 'Envío asegurado a todo México',
-    detail: 'Gratis en pedidos desde $1,500 MXN con rastreo directo.',
-  },
-  {
-    icon: 'picture_as_pdf',
-    eyebrow: 'Cotización Clara',
-    title: 'Nota PDF con fotos y SKUs',
-    detail: 'Genera tu pedido en segundos listo para enviar por WhatsApp.',
-  },
-  {
-    icon: 'verified',
-    eyebrow: 'Importación Directa',
-    title: 'Precios directos en MXN',
-    detail: 'Sin intermediarios; 54 modelos de tenis a $250 MXN el par.',
-  },
-  {
-    icon: 'support_agent',
-    eyebrow: 'Trato Directo',
-    title: `WhatsApp ${OWNER_WHATSAPP_DISPLAY}`,
-    detail: 'Atención personalizada Lun–Sáb de 9:00 a 20:00 h CST.',
-  },
-];
 
 export const Footer: React.FC<FooterProps> = ({
   hasVaultAccess,
@@ -151,11 +35,169 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenBag,
   onOpenQrScanner,
   onCopyCoupon,
+  settings,
+  stats,
+  coupons,
 }) => {
   const [activePolicy, setActivePolicy] = useState<PolicyKey | null>(null);
 
   const whatsappUrl = buildOwnerWhatsAppLink(
-    'Hola Importaciones Ontario, me gustaría recibir información sobre ropa y calzado disponible.'
+    'Hola Importaciones Ontario, me gustaría recibir información sobre ropa y calzado disponible.',
+    settings.whatsappE164
+  );
+
+  const visibleCoupons = useMemo(
+    () =>
+      coupons.filter(
+        (c) => c.active !== false && (hasVaultAccess || !c.requiresVault)
+      ),
+    [coupons, hasVaultAccess]
+  );
+
+  const trustPillars = useMemo(
+    () => [
+      {
+        icon: 'local_shipping',
+        eyebrow: 'Cobertura Nacional',
+        title: 'Envío asegurado a todo México',
+        detail: 'Despacho asegurado con guía rastreable enviada por WhatsApp.',
+      },
+      {
+        icon: 'picture_as_pdf',
+        eyebrow: 'Cotización Clara',
+        title: 'Nota PDF con fotos y SKUs',
+        detail: 'Genera tu pedido al instante listo para enviar por WhatsApp.',
+      },
+      {
+        icon: 'verified',
+        eyebrow: 'Importación Directa',
+        title: 'Precios directos en MXN',
+        detail:
+          stats.footwearCount > 0 && stats.footwearMinPrice > 0
+            ? `${stats.footwearCount} modelos de calzado desde ${formatMXN(stats.footwearMinPrice)}.`
+            : 'Catálogo actualizado directo de importación en pesos mexicanos.',
+      },
+      {
+        icon: 'support_agent',
+        eyebrow: 'Trato Directo',
+        title: `WhatsApp ${settings.whatsappDisplay}`,
+        detail: 'Atención personalizada directa con tu agente de ventas.',
+      },
+    ],
+    [stats.footwearCount, stats.footwearMinPrice, settings.whatsappDisplay]
+  );
+
+  const policyContent = useMemo<
+    Record<
+      PolicyKey,
+      {
+        eyebrow: string;
+        title: string;
+        points: { heading: string; body: string }[];
+      }
+    >
+  >(
+    () => ({
+      envios: {
+        eyebrow: 'Logística Nacional · México',
+        title: 'Envíos y Condiciones de Mayoreo',
+        points: [
+          {
+            heading: 'Cobertura a toda la República',
+            body: 'Despachamos por paquetería asegurada a todo México con guía rastreable enviada directo a tu WhatsApp.',
+          },
+          {
+            heading: 'Confirmación directa del envío',
+            body: 'El costo y modalidad de paquetería se confirman directamente con tu agente al validar existencias de tu folio PDF.',
+          },
+          {
+            heading: 'Mayoreo en calzado de importación',
+            body:
+              stats.footwearCount > 0 && stats.footwearMinPrice > 0
+                ? `${stats.footwearCount} modelos disponibles desde ${formatMXN(stats.footwearMinPrice)} con pedido mínimo de ${settings.minWholesalePairs} pares surtidos.`
+                : `Pedido mínimo de mayoreo en calzado: ${settings.minWholesalePairs} pares surtidos.`,
+          },
+        ],
+      },
+      cambios: {
+        eyebrow: 'Respaldo Importaciones Ontario',
+        title: 'Garantía de Calidad y Cambios',
+        points: [
+          {
+            heading: 'Inspección previa al embarque',
+            body: 'Cada par y prenda es revisado antes de empacarse para confirmar talla, SKU exacto, acabados y empaque íntegro.',
+          },
+          {
+            heading: 'Confirmación en tiempo real',
+            body: 'Antes de finalizar tu pago, el agente valida existencias y tallas exactas con base en el folio PDF que generas en la tienda.',
+          },
+          {
+            heading: 'Soporte directo sin intermediarios',
+            body: `Cualquier ajuste de talla o incidencia se atiende de forma personalizada vía WhatsApp en el ${settings.whatsappDisplay}.`,
+          },
+        ],
+      },
+      'como-pedir': {
+        eyebrow: 'Guía Rápida',
+        title: 'Cómo hacer tu pedido en PDF por WhatsApp',
+        points: [
+          {
+            heading: 'Selecciona tus modelos y tallas',
+            body: 'Explora el catálogo en pesos mexicanos (MXN), agrega tus tenis o prendas a la bolsa y aplica tu cupón si cuentas con uno.',
+          },
+          {
+            heading: 'Descarga tu nota PDF con fotos',
+            body: 'En tu bolsa captura tu nombre y ciudad de entrega. El sistema genera un PDF profesional con fotos, SKUs y total desglosado.',
+          },
+          {
+            heading: 'Envía tu folio por WhatsApp',
+            body: `Pulsa el botón de WhatsApp para enviar tu resumen y adjunta el PDF al ${settings.whatsappDisplay} para confirmar existencias y envío.`,
+          },
+        ],
+      },
+      privacidad: {
+        eyebrow: 'Protección de Datos',
+        title: 'Aviso de Privacidad',
+        points: [
+          {
+            heading: 'Uso exclusivo para cotización y entrega',
+            body: 'Los datos ingresados al generar tu nota PDF (nombre y dirección de entrega) se utilizan únicamente para preparar tu documento local y coordinar tu envío.',
+          },
+          {
+            heading: 'Almacenamiento local en tu dispositivo',
+            body: 'Tu bolsa de compras y artículos guardados se conservan en el navegador de tu propio dispositivo; no almacenamos datos bancarios en este sitio.',
+          },
+          {
+            heading: 'Control total del usuario',
+            body: 'Puedes solicitar actualización o eliminación de tu historial de pedidos en cualquier momento escribiendo a nuestro canal oficial de WhatsApp.',
+          },
+        ],
+      },
+      terminos: {
+        eyebrow: 'Condiciones Comerciales',
+        title: 'Términos de Servicio',
+        points: [
+          {
+            heading: 'Precios en Pesos Mexicanos (MXN)',
+            body: 'Todos los precios mostrados en Importaciones Ontario están expresados en MXN y se sincronizan directamente con nuestro inventario vigente.',
+          },
+          {
+            heading: 'Disponibilidad sujeta a confirmación',
+            body: 'La generación de una nota PDF no aparta inventario de forma automática; el apartado se confirma al recibir validación del agente de ventas.',
+          },
+          {
+            heading: 'Cupones promocionales',
+            body: 'Los cupones vigentes mostrados en la tienda aplican bajo las condiciones activas en tu bolsa antes de descargar la nota PDF.',
+          },
+        ],
+      },
+    }),
+    [
+      settings.whatsappDisplay,
+      settings.minWholesalePairs,
+      stats.footwearCount,
+      stats.footwearMinPrice,
+    ]
   );
 
   useEffect(() => {
@@ -174,13 +216,13 @@ export const Footer: React.FC<FooterProps> = ({
   return (
     <>
       <footer className="mt-20 sm:mt-28">
-        {/* Banda Pre-Footer: 4 Pilares de Confianza Arquitectónicos */}
+        {/* Banda Pre-Footer: Pilares de Confianza Arquitectónicos */}
         <div className="border-t border-on-surface/[0.08] bg-surface-container-low/80">
           <div className="max-w-7xl mx-auto px-4 md:px-8 py-10 sm:py-12">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-0 lg:divide-x lg:divide-on-surface/[0.08]">
-              {TRUST_PILLARS.map((pillar) => (
+              {trustPillars.map((pillar) => (
                 <div
-                  key={pillar.title}
+                  key={pillar.eyebrow}
                   className="flex items-start gap-3.5 lg:px-6 first:lg:pl-0 last:lg:pr-0"
                 >
                   <span className="w-10 h-10 rounded-xl bg-surface-container-lowest ring-1 ring-on-surface/[0.08] shadow-2xs flex items-center justify-center text-primary shrink-0">
@@ -205,7 +247,6 @@ export const Footer: React.FC<FooterProps> = ({
 
         {/* Lienzo Principal Oscuro Editorial */}
         <div className="relative bg-obsidian text-inverse-on-surface overflow-hidden">
-          {/* Iluminación ambiental muy sutil */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute -top-40 right-1/4 w-[480px] h-[480px] rounded-full bg-primary/[0.09] blur-[120px]"
@@ -216,9 +257,8 @@ export const Footer: React.FC<FooterProps> = ({
           />
 
           <div className="relative z-10 max-w-7xl mx-auto px-4 md:px-8 pt-16 sm:pt-20 pb-10">
-            {/* Grid Editorial Principal */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 pb-14 border-b border-white/[0.09]">
-              {/* Columna 1: Marca + Tarjeta de Atención Directa WhatsApp (5 cols) */}
+              {/* Columna 1: Marca + Tarjeta de Atención Directa WhatsApp */}
               <div className="lg:col-span-5 flex flex-col gap-6">
                 <button
                   type="button"
@@ -248,12 +288,10 @@ export const Footer: React.FC<FooterProps> = ({
 
                 <p className="font-body-md text-surface-variant/75 max-w-md leading-relaxed">
                   Importación directa en pesos mexicanos (MXN) con catálogo
-                  actualizado, pedidos descargables en PDF con fotografías y
-                  atención personalizada para compras al mayoreo y menudeo en
-                  toda la República.
+                  actualizado en vivo, pedidos descargables en PDF con
+                  fotografías y atención personalizada en toda la República.
                 </p>
 
-                {/* Tarjeta Double-Bezel de Atención Directa */}
                 <div className="p-1.5 rounded-[22px] bg-white/[0.04] ring-1 ring-white/[0.09] max-w-md">
                   <div className="rounded-[16px] bg-obsidian-elevated/95 p-4 sm:p-5 flex flex-col gap-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
                     <div className="flex items-center justify-between gap-3">
@@ -263,13 +301,13 @@ export const Footer: React.FC<FooterProps> = ({
                           Agente de Ventas Activo
                         </span>
                         <p className="font-mono text-[17px] font-semibold text-inverse-on-surface mt-1 tracking-tight">
-                          +52 {OWNER_WHATSAPP_DISPLAY}
+                          +52 {settings.whatsappDisplay}
                         </p>
                       </div>
                       <span className="font-mono text-[10px] text-surface-variant/65 text-right leading-snug">
-                        Lun – Sáb
+                        Atención directa
                         <br />
-                        09:00 – 20:00 h
+                        Todo México
                       </span>
                     </div>
 
@@ -291,7 +329,7 @@ export const Footer: React.FC<FooterProps> = ({
                 </div>
               </div>
 
-              {/* Columna 2: Catálogo & Navegación (2 cols) */}
+              {/* Columna 2: Catálogo & Navegación */}
               <div className="lg:col-span-2 flex flex-col gap-4">
                 <h2 className="font-mono text-[11px] uppercase tracking-[0.18em] text-secondary-fixed/90">
                   Catálogo
@@ -322,29 +360,41 @@ export const Footer: React.FC<FooterProps> = ({
                         Catálogo Completo
                       </button>
                     </li>
-                    <li>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onSelectTab('explorar', 'floor', 'Calzado ($250)')
-                        }
-                        className="hover:text-inverse-on-surface transition-colors cursor-pointer inline-flex items-center gap-2"
-                      >
-                        <span>Tenis $250 MXN</span>
-                        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-primary/25 text-primary-fixed">
-                          54
-                        </span>
-                      </button>
-                    </li>
-                    <li>
-                      <button
-                        type="button"
-                        onClick={() => onSelectTab('explorar', 'floor', 'Ropa')}
-                        className="hover:text-inverse-on-surface transition-colors cursor-pointer"
-                      >
-                        Ropa Urbana
-                      </button>
-                    </li>
+                    {stats.footwearCount > 0 && (
+                      <li>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onSelectTab(
+                              'explorar',
+                              'floor',
+                              stats.footwearCategory
+                            )
+                          }
+                          className="hover:text-inverse-on-surface transition-colors cursor-pointer inline-flex items-center gap-2"
+                        >
+                          <span>
+                            {stats.footwearMinPrice > 0
+                              ? `Calzado desde ${formatMXN(stats.footwearMinPrice)}`
+                              : 'Calzado'}
+                          </span>
+                          <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-primary/25 text-primary-fixed tabular-nums">
+                            {stats.footwearCount}
+                          </span>
+                        </button>
+                      </li>
+                    )}
+                    {stats.apparelCount > 0 && (
+                      <li>
+                        <button
+                          type="button"
+                          onClick={() => onSelectTab('explorar', 'floor', 'Ropa')}
+                          className="hover:text-inverse-on-surface transition-colors cursor-pointer"
+                        >
+                          Ropa Urbana
+                        </button>
+                      </li>
+                    )}
                     {hasVaultAccess && (
                       <li>
                         <button
@@ -361,7 +411,7 @@ export const Footer: React.FC<FooterProps> = ({
                 </nav>
               </div>
 
-              {/* Columna 3: Compras & Herramientas (2.5 -> 2 cols) */}
+              {/* Columna 3: Compras & Herramientas */}
               <div className="lg:col-span-2 flex flex-col gap-4">
                 <h2 className="font-mono text-[11px] uppercase tracking-[0.18em] text-secondary-fixed/90">
                   Pedidos
@@ -419,33 +469,35 @@ export const Footer: React.FC<FooterProps> = ({
                 </ul>
               </div>
 
-              {/* Columna 4: Cupones Activos & Legal (3 cols) */}
+              {/* Columna 4: Cupones Activos & Legal */}
               <div className="lg:col-span-3 flex flex-col gap-5">
-                <div className="flex flex-col gap-3">
-                  <h2 className="font-mono text-[11px] uppercase tracking-[0.18em] text-secondary-fixed/90">
-                    Cupones vigentes
-                  </h2>
-                  <p className="text-[12.5px] text-surface-variant/70">
-                    Haz clic para copiar y aplicar directamente en tu bolsa:
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onCopyCoupon?.('ONTARIO10')}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] ring-1 ring-white/[0.1] font-mono text-[11px] text-secondary-fixed transition-colors cursor-pointer"
-                    >
-                      <span>ONTARIO10</span>
-                      <span className="text-surface-variant/60">-10%</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onCopyCoupon?.('ENVIOGRATIS')}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] ring-1 ring-white/[0.1] font-mono text-[11px] text-inverse-on-surface transition-colors cursor-pointer"
-                    >
-                      <span>ENVIOGRATIS</span>
-                    </button>
+                {visibleCoupons.length > 0 && (
+                  <div className="flex flex-col gap-3">
+                    <h2 className="font-mono text-[11px] uppercase tracking-[0.18em] text-secondary-fixed/90">
+                      Cupones vigentes
+                    </h2>
+                    <p className="text-[12.5px] text-surface-variant/70">
+                      Haz clic para copiar y aplicar directamente en tu bolsa:
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {visibleCoupons.map((coupon) => (
+                        <button
+                          key={coupon.code}
+                          type="button"
+                          onClick={() => onCopyCoupon?.(coupon.code)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] ring-1 ring-white/[0.1] font-mono text-[11px] text-secondary-fixed transition-colors cursor-pointer"
+                        >
+                          <span>{coupon.code}</span>
+                          {coupon.value > 0 && (
+                            <span className="text-surface-variant/60">
+                              -{coupon.value}%
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
 
                 <div className="pt-4 border-t border-white/[0.08] flex flex-col gap-2.5">
                   <h2 className="font-mono text-[11px] uppercase tracking-[0.18em] text-surface-variant/60">
@@ -478,7 +530,7 @@ export const Footer: React.FC<FooterProps> = ({
               </div>
             </div>
 
-            {/* Sub-Footer Inferior: Copyright, Metadatos y Botón Volver Arriba */}
+            {/* Sub-Footer Inferior */}
             <div className="pt-8 flex flex-col md:flex-row items-center justify-between gap-5 text-[12px] text-surface-variant/65">
               <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-3 text-center sm:text-left">
                 <span>
@@ -542,13 +594,13 @@ export const Footer: React.FC<FooterProps> = ({
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <span className="font-mono text-[10.5px] uppercase tracking-[0.16em] text-primary block">
-                      {POLICY_CONTENT[activePolicy].eyebrow}
+                      {policyContent[activePolicy].eyebrow}
                     </span>
                     <h3
                       id="footer-policy-title"
                       className="font-serif text-[24px] leading-tight font-bold text-on-surface mt-1"
                     >
-                      {POLICY_CONTENT[activePolicy].title}
+                      {policyContent[activePolicy].title}
                     </h3>
                   </div>
                   <button
@@ -562,7 +614,7 @@ export const Footer: React.FC<FooterProps> = ({
                 </div>
 
                 <div className="flex flex-col gap-3.5">
-                  {POLICY_CONTENT[activePolicy].points.map((point) => (
+                  {policyContent[activePolicy].points.map((point) => (
                     <div
                       key={point.heading}
                       className="p-4 rounded-2xl bg-surface-container-low/80 border border-on-surface/[0.05]"

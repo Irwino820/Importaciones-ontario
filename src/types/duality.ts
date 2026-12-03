@@ -96,4 +96,30 @@ export interface CouponDefinition {
   type: 'percent-floor' | 'percent-vault' | 'free-shipping';
   value: number;
   requiresVault?: boolean;
+  active?: boolean;
+}
+
+export interface StoreSettings {
+  whatsappNumber: string;
+  whatsappDisplay: string;
+  whatsappE164: string;
+  minWholesalePairs: number;
+  minLuxuryPieces: number;
+  flashSaleEndsAt: string;
+}
+
+export interface StorefrontStats {
+  totalFloorCount: number;
+  footwearCategory: string;
+  footwearCount: number;
+  footwearMinPrice: number;
+  apparelCategory?: string;
+  apparelCount: number;
+  minFloorPrice: number;
+  maxFloorPrice: number;
+  maxDiscountPercent: number;
+  avgSoldPercent: number;
+  vaultCount?: number;
+  vaultMaxPrice?: number;
+  vaultBrandCounts?: { brand: string; count: number }[];
 }

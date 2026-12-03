@@ -91,15 +91,29 @@ export function buildSeoMetadata(
  */
 export function buildStructuredData(
   products: Product[],
-  origin?: string
+  origin?: string,
+  options?: {
+    whatsappDisplay?: string;
+    minFloorPrice?: number;
+    maxFloorPrice?: number;
+  }
 ): Record<string, unknown> {
   const siteUrl = resolveAbsoluteUrl('/', origin);
   const logoUrl = resolveAbsoluteUrl(LOGO_PATH, origin);
   const seoImageUrl = resolveAbsoluteUrl(SEO_IMAGE_PATH, origin);
 
-  const publicProducts = products
-    .filter((p) => p.universe === 'floor')
-    .slice(0, 12);
+  const floorProducts = products.filter((p) => p.universe === 'floor');
+  const publicProducts = floorProducts.slice(0, 12);
+  const prices = floorProducts.map((p) => p.price).filter((n) => n > 0);
+  const minPrice =
+    options?.minFloorPrice ?? (prices.length > 0 ? Math.min(...prices) : 0);
+  const maxPrice =
+    options?.maxFloorPrice ?? (prices.length > 0 ? Math.max(...prices) : 0);
+  const priceRange =
+    minPrice > 0 && maxPrice > 0
+      ? `$${Math.round(minPrice).toLocaleString('es-MX')} - $${Math.round(maxPrice).toLocaleString('es-MX')} MXN`
+      : 'MXN';
+  const telephoneDisplay = options?.whatsappDisplay ?? OWNER_WHATSAPP_DISPLAY;
 
   return {
     '@context': 'https://schema.org',
@@ -114,9 +128,9 @@ export function buildStructuredData(
         url: siteUrl,
         logo: logoUrl,
         image: seoImageUrl,
-        telephone: `+52 ${OWNER_WHATSAPP_DISPLAY}`,
+        telephone: `+52 ${telephoneDisplay}`,
         currenciesAccepted: 'MXN',
-        priceRange: '$250 - $2,990 MXN',
+        priceRange,
         areaServed: {
           '@type': 'Country',
           name: 'México',

@@ -1,0 +1,9 @@
+# Secretos locales para `npm run cf:dev` (Wrangler).
+# Copia a `.dev.vars` (ignorado por git).
+# En producción usa:
+#   npx wrangler secret put JWT_SECRET
+#   npx wrangler secret put OWNER_PASSWORD
+
+JWT_SECRET=cambia-este-secreto-por-una-clave-aleatoria-de-al-menos-32-caracteres
+OWNER_PASSWORD=CambiaEstaClaveSegura2026!
+OWNER_PASSWORD_HASH=

@@ -1,8 +1,7 @@
-import React, { useMemo, useState } from 'react';
-import { Product } from '../types/duality';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Product, StoreSettings, StorefrontStats } from '../types/duality';
 import { formatMXN } from '../utils/commerce';
 import {
-  OWNER_WHATSAPP_DISPLAY,
   buildOwnerInviteStoreUrl,
   buildOwnerWhatsAppLink,
 } from '../utils/vaultAccess';
@@ -11,6 +10,8 @@ import { SafeImage } from './SafeImage';
 
 interface BoutiqueViewProps {
   vaultProducts: Product[];
+  settings: StoreSettings;
+  stats: StorefrontStats;
   onInspectProduct: (product: Product) => void;
   onAddToCart: (product: Product, variant?: string) => void;
   onOpenCertificateModal: () => void;
@@ -19,6 +20,8 @@ interface BoutiqueViewProps {
 
 export const BoutiqueView: React.FC<BoutiqueViewProps> = ({
   vaultProducts,
+  settings,
+  stats,
   onInspectProduct,
   onAddToCart,
   onOpenCertificateModal,
@@ -44,13 +47,22 @@ export const BoutiqueView: React.FC<BoutiqueViewProps> = ({
     return ['Todas', ...names];
   }, [vaultProducts]);
 
+  useEffect(() => {
+    if (
+      !selectedPassportProduct ||
+      !vaultProducts.some((p) => p.id === selectedPassportProduct.id)
+    ) {
+      setSelectedPassportProduct(vaultProducts[0] ?? null);
+    }
+  }, [vaultProducts, selectedPassportProduct]);
+
   const filteredLuxury = useMemo(() => {
     const q = skuSearch.trim().toLowerCase();
     return vaultProducts.filter((p) => {
       if (selectedBrand !== 'Todas' && p.brand !== selectedBrand) return false;
       if (q) {
         const hay =
-          `${p.title} ${p.brand} ${p.passport?.serial ?? ''}`.toLowerCase();
+          `${p.id} ${p.title} ${p.brand} ${p.category} ${p.description} ${p.passport?.serial ?? ''} ${p.passport?.tokenId ?? ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -58,8 +70,15 @@ export const BoutiqueView: React.FC<BoutiqueViewProps> = ({
   }, [vaultProducts, selectedBrand, skuSearch]);
 
   const vipConciergeUrl = buildOwnerWhatsAppLink(
-    'Hola Importaciones Ontario, estoy dentro de El Vault y quiero asesoría personalizada sobre una marca de lujo.'
+    'Hola Importaciones Ontario, estoy dentro de El Vault y quiero asesoría personalizada sobre una marca de lujo.',
+    settings.whatsappE164
   );
+
+  const brandSummary = useMemo(() => {
+    const counts = stats.vaultBrandCounts ?? [];
+    if (counts.length === 0) return 'casas de lujo autenticadas';
+    return counts.map((b) => `${b.brand} (${b.count})`).join(' y ');
+  }, [stats.vaultBrandCounts]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 md:px-8 pt-6 sm:pt-10 pb-8 flex flex-col gap-12">
@@ -81,7 +100,7 @@ export const BoutiqueView: React.FC<BoutiqueViewProps> = ({
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary-fixed/12 ring-1 ring-secondary-fixed/25 text-secondary-fixed font-mono text-[10.5px] uppercase tracking-[0.16em]">
                   <MaterialIcon name="diamond" className="text-[14px]" />
                   <span>
-                    El Vault · Invitado WhatsApp {OWNER_WHATSAPP_DISPLAY}
+                    El Vault · Invitado WhatsApp {settings.whatsappDisplay}
                   </span>
                 </span>
                 <span className="font-mono text-[11px] text-surface-variant/70">
@@ -97,15 +116,15 @@ export const BoutiqueView: React.FC<BoutiqueViewProps> = ({
                 Acceso privado habilitado exclusivamente desde el WhatsApp del
                 dueño. Catálogo completo de{' '}
                 <strong className="text-inverse-on-surface">
-                  Christian Dior (CD001–CD036)
+                  {brandSummary}
                 </strong>{' '}
-                y{' '}
-                <strong className="text-inverse-on-surface">
-                  Prada (PD001–PD036)
-                </strong>{' '}
-                a precio de fábrica (todos por debajo de $3,000 MXN) con empaque
-                y etiquetas originales. Orden mínima de 2 piezas de lujo, o sin
-                mínimo al ordenar 12 pares de tenis.
+                a precio de fábrica
+                {stats.vaultMaxPrice && stats.vaultMaxPrice > 0
+                  ? ` (hasta ${formatMXN(stats.vaultMaxPrice)})`
+                  : ''}{' '}
+                con empaque y etiquetas originales. Orden mínima de{' '}
+                {settings.minLuxuryPieces} piezas de lujo, o sin mínimo al
+                ordenar {settings.minWholesalePairs} pares de calzado.
               </p>
             </div>
 
@@ -214,7 +233,8 @@ export const BoutiqueView: React.FC<BoutiqueViewProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredLuxury.map((item) => {
             const reserveUrl = buildOwnerWhatsAppLink(
-              `Hola Importaciones Ontario, me interesa reservar del Vault la pieza: ${item.brand} — ${item.title} (${formatMXN(item.price)}).`
+              `Hola Importaciones Ontario, me interesa reservar del Vault la pieza: ${item.brand} — ${item.title} (${formatMXN(item.price)}).`,
+              settings.whatsappE164
             );
             return (
               <article
@@ -303,7 +323,7 @@ export const BoutiqueView: React.FC<BoutiqueViewProps> = ({
                         name="chat"
                         className="text-[15px] text-secondary-fixed"
                       />
-                      <span>Apartar por WhatsApp ({OWNER_WHATSAPP_DISPLAY})</span>
+                      <span>Apartar por WhatsApp ({settings.whatsappDisplay})</span>
                     </a>
                   </div>
                 </div>

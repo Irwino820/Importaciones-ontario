@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Product, Universe } from '../types/duality';
+import { Product, StorefrontStats, Universe } from '../types/duality';
 import { SortOption, filterCatalog, formatMXN } from '../utils/commerce';
 import { MaterialIcon } from './MaterialIcon';
 import { SafeImage } from './SafeImage';
 
 interface ExploreViewProps {
   products: Product[];
+  stats: StorefrontStats;
   hasVaultAccess: boolean;
   initialUniverseFilter: 'all' | Universe;
   initialCategory?: string;
@@ -21,6 +22,7 @@ interface ExploreViewProps {
 
 export const ExploreView: React.FC<ExploreViewProps> = ({
   products,
+  stats,
   hasVaultAccess,
   initialUniverseFilter,
   initialCategory = 'Todas',
@@ -61,6 +63,16 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
     const unique = Array.from(new Set(base.map((p) => p.category)));
     return ['Todas', ...unique];
   }, [accessibleProducts, effectiveUniverseFilter]);
+
+  useEffect(() => {
+    if (
+      selectedCategory !== 'Todas' &&
+      !categories.includes(selectedCategory)
+    ) {
+      setSelectedCategory('Todas');
+      onCategoryChange?.('Todas');
+    }
+  }, [categories, selectedCategory, onCategoryChange]);
 
   const handleSelectCategory = (cat: string) => {
     setSelectedCategory(cat);
@@ -105,7 +117,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
               <span>
                 {hasVaultAccess
                   ? 'Catálogo Dual Completo'
-                  : 'Catálogo Importaciones Ontario · 2026'}
+                  : 'Catálogo Importaciones Ontario'}
               </span>
             </span>
             <h1 className="font-serif text-headline-xl text-on-surface">
@@ -114,7 +126,9 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
             <p className="font-body-lg text-on-surface-variant max-w-xl">
               {hasVaultAccess
                 ? 'Alterna libremente entre ropa y calzado de importación directa y piezas exclusivas de marcas de lujo en El Vault.'
-                : 'Descubre 54 modelos de tenis a $250 MXN el par y ropa urbana de importación directa en pesos mexicanos con envío a todo México.'}
+                : stats.footwearCount > 0 && stats.footwearMinPrice > 0
+                ? `Descubre ${stats.footwearCount} modelos de calzado desde ${formatMXN(stats.footwearMinPrice)} y ropa urbana en pesos mexicanos con envío a todo México.`
+                : 'Descubre calzado y ropa urbana de importación directa en pesos mexicanos con envío a todo México.'}
             </p>
           </div>
 
@@ -196,7 +210,11 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
             </div>
           ) : (
             <span className="font-mono text-[12px] text-on-surface-variant tabular-nums">
-              Mostrando <strong className="text-on-surface">{filteredProducts.length}</strong> artículos disponibles
+              Mostrando{' '}
+              <strong className="text-on-surface">
+                {filteredProducts.length}
+              </strong>{' '}
+              de {accessibleProducts.length} artículos en vivo
             </span>
           )}
 

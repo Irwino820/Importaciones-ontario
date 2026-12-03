@@ -1,16 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Product } from '../types/duality';
+import { Product, StoreSettings } from '../types/duality';
 import { formatMXN } from '../utils/commerce';
-import {
-  OWNER_WHATSAPP_DISPLAY,
-  buildOwnerWhatsAppLink,
-} from '../utils/vaultAccess';
+import { buildOwnerWhatsAppLink } from '../utils/vaultAccess';
 import { MaterialIcon } from './MaterialIcon';
 import { SafeImage } from './SafeImage';
 
 interface ProductModalProps {
   product: Product | null;
+  settings: StoreSettings;
   onClose: () => void;
   onAddToCart: (product: Product, variant?: string) => void;
   isFavorite: boolean;
@@ -19,6 +17,7 @@ interface ProductModalProps {
 
 export const ProductModal: React.FC<ProductModalProps> = ({
   product,
+  settings,
   onClose,
   onAddToCart,
   isFavorite,
@@ -46,7 +45,8 @@ export const ProductModal: React.FC<ProductModalProps> = ({
   const isVault = product?.universe === 'vault';
   const whatsappProductUrl = product
     ? buildOwnerWhatsAppLink(
-        `Hola Importaciones Ontario, me interesa el artículo: ${product.brand} — ${product.title}${selectedVariant ? ` (${selectedVariant})` : ''} por ${formatMXN(product.price)}.`
+        `Hola Importaciones Ontario, me interesa el artículo: ${product.brand} — ${product.title}${selectedVariant ? ` (${selectedVariant})` : ''} por ${formatMXN(product.price)}.`,
+        settings.whatsappE164
       )
     : '';
 
@@ -315,7 +315,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   >
                     <MaterialIcon name="chat" className="text-[16px]" />
                     <span>
-                      Consultar por WhatsApp ({OWNER_WHATSAPP_DISPLAY})
+                      Consultar por WhatsApp ({settings.whatsappDisplay})
                     </span>
                   </a>
                 </div>

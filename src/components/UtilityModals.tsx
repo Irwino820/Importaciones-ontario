@@ -1,12 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Product } from '../types/duality';
-import { OWNER_WHATSAPP_DISPLAY } from '../utils/vaultAccess';
+import { Product, StoreSettings } from '../types/duality';
 import { MaterialIcon } from './MaterialIcon';
 
 interface UtilityModalsProps {
   mode: 'voice' | 'qr' | 'certificate' | null;
   hasVaultAccess: boolean;
+  settings: StoreSettings;
   onClose: () => void;
   onApplySearch: (query: string) => void;
   products: Product[];
@@ -16,14 +16,65 @@ interface UtilityModalsProps {
 export const UtilityModals: React.FC<UtilityModalsProps> = ({
   mode,
   hasVaultAccess,
+  settings,
   onClose,
   onApplySearch,
   products,
   onInspectProduct,
 }) => {
-  const [qrInput, setQrInput] = useState(
-    hasVaultAccess ? 'SKU-CD001' : 'sku-001'
+  const accessibleProducts = useMemo(
+    () => products.filter((p) => hasVaultAccess || p.universe === 'floor'),
+    [products, hasVaultAccess]
   );
+
+  const quickCodes = useMemo(() => {
+    const preferred = hasVaultAccess
+      ? [
+          ...accessibleProducts.filter((p) => p.universe === 'vault'),
+          ...accessibleProducts.filter((p) => p.universe === 'floor'),
+        ]
+      : accessibleProducts;
+    const codes: string[] = [];
+    for (const p of preferred) {
+      const code = p.passport?.tokenId || p.id;
+      if (code && !codes.includes(code)) {
+        codes.push(code);
+      }
+      if (codes.length >= 3) break;
+    }
+    return codes;
+  }, [accessibleProducts, hasVaultAccess]);
+
+  const voiceTerms = useMemo(() => {
+    const terms: string[] = [];
+    const pushUnique = (val?: string) => {
+      const clean = val?.trim();
+      if (clean && !terms.includes(clean)) terms.push(clean);
+    };
+    if (hasVaultAccess) {
+      for (const p of accessibleProducts) {
+        if (p.universe === 'vault') pushUnique(p.brand);
+        if (terms.length >= 2) break;
+      }
+    }
+    for (const p of accessibleProducts) {
+      pushUnique(p.category);
+      if (terms.length >= 4) break;
+    }
+    for (const code of quickCodes) {
+      pushUnique(code);
+      if (terms.length >= 5) break;
+    }
+    return terms.slice(0, 5);
+  }, [accessibleProducts, hasVaultAccess, quickCodes]);
+
+  const [qrInput, setQrInput] = useState(quickCodes[0] ?? '');
+
+  useEffect(() => {
+    if (mode === 'qr' && !qrInput && quickCodes[0]) {
+      setQrInput(quickCodes[0]);
+    }
+  }, [mode, quickCodes, qrInput]);
 
   useEffect(() => {
     if (!mode) return;
@@ -34,24 +85,13 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [mode, onClose]);
 
-  const accessibleProducts = products.filter(
-    (p) => hasVaultAccess || p.universe === 'floor'
-  );
-
   const matchedProduct = accessibleProducts.find(
     (p) =>
-      p.passport?.tokenId.toLowerCase() === qrInput.trim().toLowerCase() ||
-      p.id.toLowerCase().includes(qrInput.trim().toLowerCase()) ||
-      p.title.toLowerCase().includes(qrInput.trim().toLowerCase())
+      qrInput.trim().length > 0 &&
+      (p.passport?.tokenId.toLowerCase() === qrInput.trim().toLowerCase() ||
+        p.id.toLowerCase().includes(qrInput.trim().toLowerCase()) ||
+        p.title.toLowerCase().includes(qrInput.trim().toLowerCase()))
   );
-
-  const voiceTerms = hasVaultAccess
-    ? ['Christian Dior', 'Prada', 'CD001', 'PD001', 'SKU 001']
-    : ['SKU 001', 'SKU 010', 'SKU 025', 'Tenis', 'Sudadera'];
-
-  const quickCodes = hasVaultAccess
-    ? ['SKU-CD001', 'SKU-PD001', 'SKU-CD012']
-    : ['sku-001', 'sku-004', 'sku-025'];
 
   return (
     <AnimatePresence>
@@ -143,7 +183,9 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
                     value={qrInput}
                     onChange={(e) => setQrInput(e.target.value)}
                     placeholder={
-                      hasVaultAccess ? 'Ej. SKU-CD001 o PD001' : 'Ej. sku-001'
+                      quickCodes[0]
+                        ? `Ej. ${quickCodes[0]}`
+                        : 'Introduce un código SKU'
                     }
                     className="w-full px-4 py-2.5 rounded-full bg-surface-container-low ring-1 ring-on-surface/[0.09] font-mono text-[13px] text-on-surface focus:outline-none focus:ring-primary"
                   />
@@ -213,7 +255,7 @@ export const UtilityModals: React.FC<UtilityModalsProps> = ({
                     Cada pieza de marcas de lujo en El Vault cuenta con
                     inspección de calibre, herrajes, pieles y documentación
                     oficial, respaldada por atención directa del dueño en
-                    WhatsApp ({OWNER_WHATSAPP_DISPLAY}).
+                    WhatsApp ({settings.whatsappDisplay}).
                   </p>
 
                   <div className="grid grid-cols-2 gap-3">

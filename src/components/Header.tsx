@@ -1,12 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { NavTab, NotificationItem, Universe } from '../types/duality';
+import {
+  CouponDefinition,
+  NavTab,
+  NotificationItem,
+  StoreSettings,
+  StorefrontStats,
+  Universe,
+} from '../types/duality';
 import { formatMXN } from '../utils/commerce';
 import { LOGO_PATH } from '../utils/seo';
-import {
-  OWNER_WHATSAPP_DISPLAY,
-  buildOwnerWhatsAppLink,
-} from '../utils/vaultAccess';
+import { buildOwnerWhatsAppLink } from '../utils/vaultAccess';
 import { MaterialIcon } from './MaterialIcon';
 
 interface HeaderProps {
@@ -31,6 +35,9 @@ interface HeaderProps {
   notifications: NotificationItem[];
   onMarkAllRead: () => void;
   onCopyCoupon?: (code: string) => void;
+  settings: StoreSettings;
+  stats: StorefrontStats;
+  coupons: CouponDefinition[];
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -51,6 +58,9 @@ export const Header: React.FC<HeaderProps> = ({
   notifications,
   onMarkAllRead,
   onCopyCoupon,
+  settings,
+  stats,
+  coupons,
 }) => {
   const [notifOpen, setNotifOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -63,8 +73,13 @@ export const Header: React.FC<HeaderProps> = ({
     : notifications.filter((n) => n.universe !== 'vault');
   const unreadCount = visibleNotifications.filter((n) => !n.read).length;
 
+  const featuredCoupon = coupons.find(
+    (c) => c.active !== false && !c.requiresVault && c.value > 0
+  );
+
   const whatsappDirectUrl = buildOwnerWhatsAppLink(
-    'Hola Importaciones Ontario, necesito asesoría para hacer un pedido.'
+    'Hola Importaciones Ontario, necesito asesoría para hacer un pedido.',
+    settings.whatsappE164
   );
 
   // Passive scroll fallback for browsers without native CSS scroll-driven animations
@@ -146,23 +161,38 @@ export const Header: React.FC<HeaderProps> = ({
       presetCategory: 'Todas',
       active: activeTab === 'explorar' && activeCategory === 'Todas',
     },
-    {
-      id: 'tenis',
-      label: 'Tenis $250',
-      tab: 'explorar',
-      presetUniverse: 'floor',
-      presetCategory: 'Calzado ($250)',
-      badge: '54',
-      active: activeTab === 'explorar' && activeCategory === 'Calzado ($250)',
-    },
-    {
-      id: 'ropa',
-      label: hasVaultAccess ? 'Ropa' : 'Ropa Urbana',
-      tab: 'explorar',
-      presetUniverse: 'floor',
-      presetCategory: 'Ropa',
-      active: activeTab === 'explorar' && activeCategory === 'Ropa',
-    },
+    ...(stats.footwearCount > 0
+      ? [
+          {
+            id: 'tenis',
+            label:
+              stats.footwearMinPrice > 0
+                ? `Tenis $${stats.footwearMinPrice}`
+                : 'Calzado',
+            tab: 'explorar' as NavTab,
+            presetUniverse: 'floor' as const,
+            presetCategory: stats.footwearCategory,
+            badge: String(stats.footwearCount),
+            active:
+              activeTab === 'explorar' &&
+              activeCategory === stats.footwearCategory,
+          },
+        ]
+      : []),
+    ...(stats.apparelCount > 0
+      ? [
+          {
+            id: 'ropa',
+            label: hasVaultAccess ? 'Ropa' : 'Ropa Urbana',
+            tab: 'explorar' as NavTab,
+            presetUniverse: 'floor' as const,
+            presetCategory: stats.apparelCategory ?? 'Ropa',
+            active:
+              activeTab === 'explorar' &&
+              activeCategory === (stats.apparelCategory ?? 'Ropa'),
+          },
+        ]
+      : []),
     ...(hasVaultAccess
       ? [
           {
@@ -198,32 +228,34 @@ export const Header: React.FC<HeaderProps> = ({
               <span className="sm:hidden">
                 Envíos a todo México ·{' '}
                 <strong className="text-inverse-on-surface font-semibold">
-                  Gratis +$1,500
+                  Pedido PDF directo
                 </strong>
               </span>
               <span className="hidden sm:inline">
                 Envíos asegurados a todo México ·{' '}
                 <strong className="text-inverse-on-surface font-semibold">
-                  Gratis desde $1,500 MXN
+                  Precios directos en MXN
                 </strong>
               </span>
             </span>
           </div>
 
-          <div className="hidden lg:flex items-center gap-2 text-surface-variant/85 shrink-0 whitespace-nowrap">
-            <span className="hidden xl:inline">Cupón:</span>
-            <button
-              type="button"
-              onClick={() => onCopyCoupon?.('ONTARIO10')}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-secondary-fixed font-mono text-[10px] font-semibold tracking-wider transition-colors cursor-pointer"
-              aria-label="Copiar cupón ONTARIO10 para 10% de descuento"
-            >
-              <span>ONTARIO10</span>
-              <span className="text-surface-variant/60">·</span>
-              <span>-10%</span>
-              <MaterialIcon name="content_copy" className="text-[12px]" />
-            </button>
-          </div>
+          {featuredCoupon && (
+            <div className="hidden lg:flex items-center gap-2 text-surface-variant/85 shrink-0 whitespace-nowrap">
+              <span className="hidden xl:inline">Cupón:</span>
+              <button
+                type="button"
+                onClick={() => onCopyCoupon?.(featuredCoupon.code)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-secondary-fixed font-mono text-[10px] font-semibold tracking-wider transition-colors cursor-pointer"
+                aria-label={`Copiar cupón ${featuredCoupon.code}`}
+              >
+                <span>{featuredCoupon.code}</span>
+                <span className="text-surface-variant/60">·</span>
+                <span>-{featuredCoupon.value}%</span>
+                <MaterialIcon name="content_copy" className="text-[12px]" />
+              </button>
+            </div>
+          )}
 
           <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
             {hasVaultAccess && (
@@ -270,7 +302,7 @@ export const Header: React.FC<HeaderProps> = ({
               />
               <span className="hidden sm:inline">WhatsApp</span>
               <span className="font-mono tracking-tight">
-                {OWNER_WHATSAPP_DISPLAY}
+                {settings.whatsappDisplay}
               </span>
             </a>
           </div>
@@ -854,7 +886,7 @@ export const Header: React.FC<HeaderProps> = ({
                       name="chat"
                       className="text-[18px] text-secondary-fixed"
                     />
-                    <span>WhatsApp {OWNER_WHATSAPP_DISPLAY}</span>
+                    <span>WhatsApp {settings.whatsappDisplay}</span>
                   </span>
                   <span className="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center">
                     <MaterialIcon name="north_east" className="text-[15px]" />
