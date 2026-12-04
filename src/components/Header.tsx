@@ -65,6 +65,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [notifOpen, setNotifOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [marqueePaused, setMarqueePaused] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const mobileSearchInputRef = useRef<HTMLInputElement>(null);
 
@@ -216,48 +217,119 @@ export const Header: React.FC<HeaderProps> = ({
         Ir al contenido principal
       </a>
 
-      {/* Barra Editorial Superior (Información de valor y atención directa) */}
+      {/* Barra Editorial Superior Animada (Marquee continuo con pausa al pasar cursor) */}
       <div className="bg-obsidian text-inverse-on-surface border-b border-white/[0.08]">
-        <div className="max-w-7xl mx-auto px-4 md:px-8 h-9 flex items-center justify-between gap-4 text-[11px] leading-none">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
-              <span className="live-beacon absolute inline-flex h-full w-full rounded-full bg-secondary-fixed opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-secondary-fixed" />
-            </span>
-            <span className="truncate text-surface-variant/90 font-medium tracking-wide">
-              <span className="sm:hidden">
-                Envíos a todo México ·{' '}
-                <strong className="text-inverse-on-surface font-semibold">
-                  Pedido PDF directo
-                </strong>
-              </span>
-              <span className="hidden sm:inline">
-                Envíos asegurados a todo México ·{' '}
-                <strong className="text-inverse-on-surface font-semibold">
-                  Precios directos en MXN
-                </strong>
-              </span>
-            </span>
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 md:px-8 h-9 flex items-center gap-3 text-[11px] leading-none">
+          <div className="ontario-marquee-viewport flex-1 min-w-0">
+            <div
+              className="ontario-marquee-track"
+              data-paused={marqueePaused ? 'true' : 'false'}
+            >
+              {[0, 1].map((copyIdx) => {
+                const isClone = copyIdx === 1;
+                return (
+                  <div
+                    key={copyIdx}
+                    aria-hidden={isClone || undefined}
+                    className="flex items-center shrink-0"
+                  >
+                    {[0, 1].map((segIdx) => {
+                      const hideFromA11y = isClone || segIdx > 0;
+                      return (
+                        <div
+                          key={`${copyIdx}-${segIdx}`}
+                          aria-hidden={hideFromA11y || undefined}
+                          className="flex items-center gap-5 sm:gap-7 pr-5 sm:pr-7 shrink-0 whitespace-nowrap"
+                        >
+                          <span className="inline-flex items-center gap-2 text-surface-variant/90 font-medium tracking-wide">
+                            <span
+                              className="relative flex h-2 w-2 shrink-0"
+                              aria-hidden="true"
+                            >
+                              <span className="live-beacon absolute inline-flex h-full w-full rounded-full bg-secondary-fixed opacity-75" />
+                              <span className="relative inline-flex rounded-full h-2 w-2 bg-secondary-fixed" />
+                            </span>
+                            <span>
+                              Envíos asegurados a todo México ·{' '}
+                              <strong className="text-inverse-on-surface font-semibold">
+                                Precios directos en MXN
+                              </strong>
+                            </span>
+                          </span>
+
+                          {featuredCoupon && (
+                            <>
+                              <span
+                                aria-hidden="true"
+                                className="text-secondary-fixed/40 text-[9px]"
+                              >
+                                ◆
+                              </span>
+                              <span className="inline-flex items-center gap-2 text-surface-variant/85">
+                                <span>Cupón:</span>
+                                <button
+                                  type="button"
+                                  tabIndex={hideFromA11y ? -1 : 0}
+                                  onClick={() =>
+                                    onCopyCoupon?.(featuredCoupon.code)
+                                  }
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.08] hover:bg-white/[0.16] text-secondary-fixed font-mono text-[10px] font-semibold tracking-wider transition-colors cursor-pointer"
+                                  aria-label={`Copiar cupón ${featuredCoupon.code}`}
+                                >
+                                  <span>{featuredCoupon.code}</span>
+                                  <span className="text-surface-variant/60">
+                                    ·
+                                  </span>
+                                  <span>-{featuredCoupon.value}%</span>
+                                  <MaterialIcon
+                                    name="content_copy"
+                                    className="text-[12px]"
+                                  />
+                                </button>
+                              </span>
+                            </>
+                          )}
+
+                          <span
+                            aria-hidden="true"
+                            className="text-secondary-fixed/40 text-[9px]"
+                          >
+                            ◆
+                          </span>
+
+                          <a
+                            href={whatsappDirectUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            tabIndex={hideFromA11y ? -1 : 0}
+                            className="inline-flex items-center gap-1.5 text-surface-variant/90 hover:text-secondary-fixed transition-colors font-medium"
+                          >
+                            <MaterialIcon
+                              name="chat"
+                              className="text-[14px] text-secondary-fixed"
+                            />
+                            <span>WhatsApp</span>
+                            <span className="font-mono tracking-tight">
+                              {settings.whatsappDisplay}
+                            </span>
+                          </a>
+
+                          <span
+                            aria-hidden="true"
+                            className="text-secondary-fixed/40 text-[9px]"
+                          >
+                            ◆
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
-          {featuredCoupon && (
-            <div className="hidden lg:flex items-center gap-2 text-surface-variant/85 shrink-0 whitespace-nowrap">
-              <span className="hidden xl:inline">Cupón:</span>
-              <button
-                type="button"
-                onClick={() => onCopyCoupon?.(featuredCoupon.code)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-secondary-fixed font-mono text-[10px] font-semibold tracking-wider transition-colors cursor-pointer"
-                aria-label={`Copiar cupón ${featuredCoupon.code}`}
-              >
-                <span>{featuredCoupon.code}</span>
-                <span className="text-surface-variant/60">·</span>
-                <span>-{featuredCoupon.value}%</span>
-                <MaterialIcon name="content_copy" className="text-[12px]" />
-              </button>
-            </div>
-          )}
-
-          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             {hasVaultAccess && (
               <div className="hidden sm:inline-flex items-center p-0.5 rounded-full bg-white/[0.08] ring-1 ring-white/[0.1]">
                 <button
@@ -290,21 +362,23 @@ export const Header: React.FC<HeaderProps> = ({
                 </button>
               </div>
             )}
-            <a
-              href={whatsappDirectUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-surface-variant/90 hover:text-secondary-fixed transition-colors font-medium"
+
+            <button
+              type="button"
+              onClick={() => setMarqueePaused((prev) => !prev)}
+              aria-label={
+                marqueePaused
+                  ? 'Reanudar cinta de anuncios'
+                  : 'Pausar cinta de anuncios'
+              }
+              title={marqueePaused ? 'Reanudar' : 'Pausar'}
+              className="w-6 h-6 rounded-full bg-white/[0.06] hover:bg-white/[0.14] text-surface-variant/75 hover:text-secondary-fixed flex items-center justify-center transition-colors cursor-pointer shrink-0"
             >
               <MaterialIcon
-                name="chat"
-                className="text-[14px] text-secondary-fixed"
+                name={marqueePaused ? 'play_arrow' : 'pause'}
+                className="text-[14px]"
               />
-              <span className="hidden sm:inline">WhatsApp</span>
-              <span className="font-mono tracking-tight">
-                {settings.whatsappDisplay}
-              </span>
-            </a>
+            </button>
           </div>
         </div>
       </div>

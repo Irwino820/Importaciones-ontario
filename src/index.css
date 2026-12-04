@@ -251,6 +251,50 @@
   }
 }
 
+/* Top announcement bar seamless infinite marquee (compositor-only) */
+@keyframes ontario-marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.ontario-marquee-viewport {
+  overflow: hidden;
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 4%,
+    #000 96%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 4%,
+    #000 96%,
+    transparent 100%
+  );
+}
+
+.ontario-marquee-track {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  will-change: transform;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: ontario-marquee 30s linear infinite;
+  }
+}
+
+.ontario-marquee-viewport:hover .ontario-marquee-track,
+.ontario-marquee-viewport:focus-within .ontario-marquee-track,
+.ontario-marquee-track[data-paused='true'] {
+  animation-play-state: paused;
+}
+
 /* Thin custom scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
