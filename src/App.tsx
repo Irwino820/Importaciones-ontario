@@ -53,6 +53,82 @@ const AdminDashboardView = lazy(() =>
 
 const CART_STORAGE_KEY = 'ontario_cart_v3';
 const FAVORITES_STORAGE_KEY = 'ontario_favorites_v3';
+const STOREFRONT_CACHE_KEY = 'ontario_storefront_cache_v1';
+
+declare global {
+  interface Window {
+    __ONTARIO_BOOTSTRAP__?: StorefrontPayload;
+  }
+}
+
+function sanitizeBootstrapForScope(
+  payload: StorefrontPayload,
+  hasVaultAccess: boolean
+): StorefrontPayload {
+  if (hasVaultAccess) return payload;
+  const products = payload.products.filter((p) => p.universe === 'floor');
+  const coupons = payload.coupons.filter((c) => !c.requiresVault);
+  const { vaultCount: _vc, vaultMaxPrice: _vm, vaultBrandCounts: _vb, ...publicStats } =
+    payload.stats;
+  return {
+    ...payload,
+    products,
+    coupons,
+    stats: publicStats,
+  };
+}
+
+function readInitialStorefront(hasVaultAccess: boolean): StorefrontPayload | null {
+  if (typeof window === 'undefined') return null;
+
+  // 1. Live D1 payload injected by Cloudflare Worker directly into index.html (0ms flash!)
+  const injected = window.__ONTARIO_BOOTSTRAP__;
+  if (injected && Array.isArray(injected.products) && injected.settings && injected.stats) {
+    return sanitizeBootstrapForScope(injected, hasVaultAccess);
+  }
+
+  // 2. Last live D1 snapshot from sessionStorage (instant reload in local dev & SPA transitions)
+  try {
+    const raw = window.sessionStorage.getItem(STOREFRONT_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as {
+      scope?: 'public' | 'vault';
+      payload?: StorefrontPayload;
+    };
+    if (
+      parsed?.payload &&
+      Array.isArray(parsed.payload.products) &&
+      parsed.payload.settings &&
+      parsed.payload.stats
+    ) {
+      if (parsed.scope === 'vault' && !hasVaultAccess) {
+        return sanitizeBootstrapForScope(parsed.payload, false);
+      }
+      return parsed.payload;
+    }
+  } catch {
+    // ignore storage errors
+  }
+
+  return null;
+}
+
+function persistStorefrontCache(
+  payload: StorefrontPayload,
+  hasVaultAccess: boolean
+): void {
+  try {
+    window.sessionStorage.setItem(
+      STOREFRONT_CACHE_KEY,
+      JSON.stringify({
+        scope: hasVaultAccess ? 'vault' : 'public',
+        payload,
+      })
+    );
+  } catch {
+    // ignore quota errors
+  }
+}
 
 type AppRoute = 'store' | 'login' | 'admin';
 
@@ -198,13 +274,16 @@ export default function App() {
     () => resolveRoute(window.location.pathname) !== 'store'
   );
 
-  const [storefront, setStorefront] = useState<StorefrontPayload | null>(null);
-  const [storefrontLoading, setStorefrontLoading] = useState<boolean>(true);
-  const [storefrontError, setStorefrontError] = useState<string | null>(null);
-
   const [hasVaultAccess, setHasVaultAccess] = useState<boolean>(
     getInitialVaultAccess
   );
+  const [storefront, setStorefront] = useState<StorefrontPayload | null>(() =>
+    readInitialStorefront(getInitialVaultAccess())
+  );
+  const [storefrontLoading, setStorefrontLoading] = useState<boolean>(
+    () => readInitialStorefront(getInitialVaultAccess()) === null
+  );
+  const [storefrontError, setStorefrontError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>('inicio');
   const [universe, setUniverse] = useState<Universe>('floor');
   const [explorePreset, setExplorePreset] = useState<'all' | Universe>('floor');
@@ -233,7 +312,9 @@ export default function App() {
   } | null>(null);
 
   // Temporizador de venta flash calculado desde store_settings.flash_sale_ends_at en D1
-  const [secondsRemaining, setSecondsRemaining] = useState(0);
+  const [secondsRemaining, setSecondsRemaining] = useState(() =>
+    computeSecondsRemaining(storefront?.settings.flashSaleEndsAt)
+  );
 
   const catalogProducts = storefront?.products ?? [];
   const storeSettings = storefront?.settings ?? null;
@@ -306,6 +387,13 @@ export default function App() {
 
       setStorefront(payload);
       setStorefrontLoading(false);
+      persistStorefrontCache(
+        payload,
+        hasVaultAccess ||
+          (overrideWaToken !== null &&
+            Boolean(waToken) &&
+            payload.stats.vaultCount !== undefined)
+      );
       setSecondsRemaining(
         computeSecondsRemaining(payload.settings.flashSaleEndsAt)
       );
@@ -676,52 +764,63 @@ export default function App() {
   }
 
   // =========================================================================
-  // CARGA INICIAL / REINTENTO DESDE CLOUDFLARE D1 (CERO NÚMEROS PLANOS)
+  // SKELETON EDITORIAL (SOLO SI NO HUBO BOOTSTRAP NI CACHÉ) / REINTENTO
   // =========================================================================
   if (!storeSettings || !storeStats) {
+    if (storefrontLoading) {
+      return (
+        <div
+          className="min-h-[100dvh] bg-surface text-on-surface flex flex-col"
+          aria-busy="true"
+          aria-label="Cargando catálogo"
+        >
+          <div className="h-9 bg-obsidian border-b border-white/[0.08]" />
+          <div className="h-[74px] bg-surface-container-lowest/90 border-b border-on-surface/[0.07]">
+            <div className="max-w-7xl mx-auto px-4 md:px-8 h-full flex items-center justify-between gap-4">
+              <div className="h-8 w-48 rounded-full bg-surface-container-high animate-pulse" />
+              <div className="hidden md:flex items-center gap-3">
+                <div className="h-7 w-20 rounded-full bg-surface-container-high animate-pulse" />
+                <div className="h-7 w-24 rounded-full bg-surface-container-high animate-pulse" />
+                <div className="h-7 w-24 rounded-full bg-surface-container-high animate-pulse" />
+              </div>
+              <div className="h-9 w-28 rounded-full bg-surface-container-high animate-pulse" />
+            </div>
+          </div>
+          <div className="max-w-7xl w-full mx-auto px-4 md:px-8 py-8 flex flex-col gap-8">
+            <div className="h-[360px] rounded-[28px] bg-surface-container-low ring-1 ring-on-surface/[0.06] animate-pulse" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {[0, 1, 2, 3].map((i) => (
+                <div
+                  key={i}
+                  className="h-72 rounded-[22px] bg-surface-container-lowest ring-1 ring-on-surface/[0.06] animate-pulse"
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="min-h-[100dvh] bg-surface text-on-surface flex items-center justify-center p-6">
         <div className="max-w-md w-full rounded-3xl bg-surface-container-lowest ring-1 ring-on-surface/[0.08] p-8 text-center flex flex-col items-center gap-4 shadow-sm">
-          <span className="w-14 h-14 rounded-2xl bg-white ring-1 ring-on-surface/[0.08] overflow-hidden flex items-center justify-center">
-            <img
-              src="/favicon.png"
-              alt="Importaciones Ontario"
-              className="w-full h-full object-contain p-1.5"
-            />
-          </span>
-          {storefrontLoading ? (
-            <>
-              <h1 className="font-serif text-[22px] font-bold">
-                Importaciones Ontario
-              </h1>
-              <p className="font-body-sm text-on-surface-variant">
-                Sincronizando catálogo y precios en tiempo real...
-              </p>
-              <div className="w-40 h-1.5 rounded-full bg-surface-container-high overflow-hidden">
-                <div className="w-1/2 h-full bg-primary rounded-full animate-pulse" />
-              </div>
-            </>
-          ) : (
-            <>
-              <h1 className="font-serif text-[22px] font-bold">
-                Catálogo temporalmente sin conexión
-              </h1>
-              <p className="font-body-sm text-on-surface-variant">
-                {storefrontError ??
-                  'No fue posible obtener los datos desde Cloudflare D1.'}
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setStorefrontLoading(true);
-                  void syncStorefrontFromDB();
-                }}
-                className="px-5 py-2.5 rounded-full bg-obsidian hover:bg-primary text-inverse-on-surface font-label-md uppercase font-bold transition-colors cursor-pointer"
-              >
-                Reintentar conexión
-              </button>
-            </>
-          )}
+          <h1 className="font-serif text-[22px] font-bold">
+            Catálogo temporalmente sin conexión
+          </h1>
+          <p className="font-body-sm text-on-surface-variant">
+            {storefrontError ??
+              'No fue posible obtener los datos desde Cloudflare D1.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setStorefrontLoading(true);
+              void syncStorefrontFromDB();
+            }}
+            className="px-5 py-2.5 rounded-full bg-obsidian hover:bg-primary text-inverse-on-surface font-label-md uppercase font-bold transition-colors cursor-pointer"
+          >
+            Reintentar conexión
+          </button>
         </div>
       </div>
     );

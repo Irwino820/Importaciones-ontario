@@ -259,7 +259,7 @@ export const Footer: React.FC<FooterProps> = ({
           <div className="relative z-10 max-w-7xl mx-auto px-4 md:px-8 pt-16 sm:pt-20 pb-10">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 pb-14 border-b border-white/[0.09]">
               {/* Columna 1: Marca + Tarjeta de Atención Directa WhatsApp */}
-              <div className="lg:col-span-5 flex flex-col gap-6">
+              <div className="lg:col-span-4 flex flex-col gap-6">
                 <button
                   type="button"
                   onClick={() => onSelectTab('inicio')}
@@ -330,17 +330,17 @@ export const Footer: React.FC<FooterProps> = ({
               </div>
 
               {/* Columna 2: Catálogo & Navegación */}
-              <div className="lg:col-span-2 flex flex-col gap-4">
+              <div className="lg:col-span-3 flex flex-col gap-4">
                 <h2 className="font-mono text-[11px] uppercase tracking-[0.18em] text-secondary-fixed/90">
                   Catálogo
                 </h2>
                 <nav aria-label="Catálogo en pie de página">
-                  <ul className="flex flex-col gap-2.5 text-[14px] text-surface-variant/80">
+                  <ul className="flex flex-col items-start gap-2.5 text-[14px] text-surface-variant/80">
                     <li>
                       <button
                         type="button"
                         onClick={() => onSelectTab('inicio')}
-                        className="hover:text-inverse-on-surface transition-colors cursor-pointer"
+                        className="text-left hover:text-inverse-on-surface transition-colors cursor-pointer"
                       >
                         Inicio
                       </button>
@@ -355,7 +355,7 @@ export const Footer: React.FC<FooterProps> = ({
                             'Todas'
                           )
                         }
-                        className="hover:text-inverse-on-surface transition-colors cursor-pointer"
+                        className="text-left hover:text-inverse-on-surface transition-colors cursor-pointer"
                       >
                         Catálogo Completo
                       </button>
@@ -371,14 +371,14 @@ export const Footer: React.FC<FooterProps> = ({
                               stats.footwearCategory
                             )
                           }
-                          className="hover:text-inverse-on-surface transition-colors cursor-pointer inline-flex items-center gap-2"
+                          className="text-left hover:text-inverse-on-surface transition-colors cursor-pointer inline-flex items-center gap-2 whitespace-nowrap"
                         >
                           <span>
                             {stats.footwearMinPrice > 0
                               ? `Calzado desde ${formatMXN(stats.footwearMinPrice)}`
                               : 'Calzado'}
                           </span>
-                          <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-primary/25 text-primary-fixed tabular-nums">
+                          <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-primary/25 text-primary-fixed tabular-nums shrink-0">
                             {stats.footwearCount}
                           </span>
                         </button>
@@ -388,8 +388,14 @@ export const Footer: React.FC<FooterProps> = ({
                       <li>
                         <button
                           type="button"
-                          onClick={() => onSelectTab('explorar', 'floor', 'Ropa')}
-                          className="hover:text-inverse-on-surface transition-colors cursor-pointer"
+                          onClick={() =>
+                            onSelectTab(
+                              'explorar',
+                              'floor',
+                              stats.apparelCategory ?? 'Ropa'
+                            )
+                          }
+                          className="text-left hover:text-inverse-on-surface transition-colors cursor-pointer"
                         >
                           Ropa Urbana
                         </button>
@@ -400,7 +406,7 @@ export const Footer: React.FC<FooterProps> = ({
                         <button
                           type="button"
                           onClick={() => onSelectTab('boutique')}
-                          className="text-secondary-fixed hover:text-secondary-fixed-dim font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                          className="text-left text-secondary-fixed hover:text-secondary-fixed-dim font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
                         >
                           <MaterialIcon name="diamond" className="text-[15px]" />
                           <span>El Vault (Lujo)</span>

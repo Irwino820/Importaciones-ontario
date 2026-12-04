@@ -495,6 +495,145 @@ function normalizeProductInput(input: ProductInput, generateIdIfEmpty: boolean) 
   };
 }
 
+function serializeForInlineScript(data: unknown): string {
+  return JSON.stringify(data)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
+async function buildStorefrontPayload(
+  request: Request,
+  env: Env,
+  waParam: string | null
+) {
+  const [owner, settingsRow] = await Promise.all([
+    authenticateOwner(request, env),
+    env.DB.prepare(
+      `SELECT whatsapp_number, whatsapp_display, whatsapp_e164,
+              min_wholesale_pairs, min_luxury_pieces, flash_sale_ends_at
+       FROM store_settings WHERE id = 1 LIMIT 1`
+    ).first<{
+      whatsapp_number: string;
+      whatsapp_display: string;
+      whatsapp_e164: string;
+      min_wholesale_pairs: number;
+      min_luxury_pieces: number;
+      flash_sale_ends_at: string;
+    }>(),
+  ]);
+
+  const activeWaNumber = settingsRow?.whatsapp_number ?? OWNER_WHATSAPP_NUMBER;
+  const includeVault =
+    Boolean(owner) || isValidOwnerWAParam(waParam, activeWaNumber);
+
+  const [productsRes, couponsRes] = await Promise.all([
+    env.DB.prepare(
+      `SELECT * FROM products
+       WHERE (? = 1 OR universe = 'floor') AND active = 1
+       ORDER BY created_at DESC, id ASC`
+    )
+      .bind(includeVault ? 1 : 0)
+      .all<ProductRow>(),
+    env.DB.prepare(
+      `SELECT code, description, type, value, requires_vault, active
+       FROM coupons
+       WHERE active = 1 AND (? = 1 OR requires_vault = 0)
+       ORDER BY requires_vault ASC, code ASC`
+    )
+      .bind(includeVault ? 1 : 0)
+      .all<{
+        code: string;
+        description: string;
+        type: 'percent-floor' | 'percent-vault' | 'free-shipping';
+        value: number;
+        requires_vault: number;
+        active: number;
+      }>(),
+  ]);
+
+  const products = (productsRes.results ?? []).map(mapProductRow);
+  const floorProducts = products.filter((p) => p.universe === 'floor');
+  const footwearProducts = floorProducts.filter((p) =>
+    p.category.toLowerCase().includes('calzado')
+  );
+  const apparelProducts = floorProducts.filter(
+    (p) => !p.category.toLowerCase().includes('calzado')
+  );
+  const apparelCategory =
+    apparelProducts.find((p) => p.category.toLowerCase() === 'ropa')
+      ?.category ??
+    apparelProducts[0]?.category ??
+    'Ropa';
+
+  const floorPrices = floorProducts.map((p) => p.price);
+  const footwearPrices = footwearProducts.map((p) => p.price);
+  const discounts = floorProducts
+    .map((p) => p.discountPercent ?? 0)
+    .filter((n) => n > 0);
+  const soldValues = floorProducts
+    .map((p) => p.soldPercent)
+    .filter((n): n is number => typeof n === 'number' && n > 0);
+
+  const stats: Record<string, unknown> = {
+    totalFloorCount: floorProducts.length,
+    footwearCategory: footwearProducts[0]?.category ?? 'Calzado',
+    footwearCount: footwearProducts.length,
+    footwearMinPrice:
+      footwearPrices.length > 0 ? Math.min(...footwearPrices) : 0,
+    apparelCategory,
+    apparelCount: apparelProducts.length,
+    minFloorPrice: floorPrices.length > 0 ? Math.min(...floorPrices) : 0,
+    maxFloorPrice: floorPrices.length > 0 ? Math.max(...floorPrices) : 0,
+    maxDiscountPercent: discounts.length > 0 ? Math.max(...discounts) : 0,
+    avgSoldPercent:
+      soldValues.length > 0
+        ? Math.round(
+            soldValues.reduce((sum, n) => sum + n, 0) / soldValues.length
+          )
+        : 0,
+  };
+
+  if (includeVault) {
+    const vaultProducts = products.filter((p) => p.universe === 'vault');
+    const vaultPrices = vaultProducts.map((p) => p.price);
+    const brandMap = new Map<string, number>();
+    for (const vp of vaultProducts) {
+      brandMap.set(vp.brand, (brandMap.get(vp.brand) ?? 0) + 1);
+    }
+    stats.vaultCount = vaultProducts.length;
+    stats.vaultMaxPrice =
+      vaultPrices.length > 0 ? Math.max(...vaultPrices) : 0;
+    stats.vaultBrandCounts = Array.from(brandMap.entries()).map(
+      ([brand, count]) => ({ brand, count })
+    );
+  }
+
+  const settings = {
+    whatsappNumber: settingsRow?.whatsapp_number ?? OWNER_WHATSAPP_NUMBER,
+    whatsappDisplay: settingsRow?.whatsapp_display ?? '465 115 1163',
+    whatsappE164: settingsRow?.whatsapp_e164 ?? `52${OWNER_WHATSAPP_NUMBER}`,
+    minWholesalePairs: Number(settingsRow?.min_wholesale_pairs ?? 12),
+    minLuxuryPieces: Number(settingsRow?.min_luxury_pieces ?? 2),
+    flashSaleEndsAt:
+      settingsRow?.flash_sale_ends_at ??
+      new Date(Date.now() + 12 * 3600 * 1000).toISOString(),
+  };
+
+  const coupons = (couponsRes.results ?? []).map((c) => ({
+    code: c.code,
+    description: c.description,
+    type: c.type,
+    value: Number(c.value),
+    requiresVault: c.requires_vault === 1,
+    active: c.active === 1,
+  }));
+
+  return { products, settings, coupons, stats };
+}
+
 async function handleApiRequest(
   request: Request,
   env: Env,
@@ -627,130 +766,12 @@ async function handleApiRequest(
   // PUBLIC STOREFRONT & CATALOG (100% from D1; Vault hidden unless authorized)
   // =========================================================================
   if (method === 'GET' && (path === '/api/storefront' || path === '/api/products')) {
-    const [owner, settingsRow] = await Promise.all([
-      authenticateOwner(request, env),
-      env.DB.prepare(
-        `SELECT whatsapp_number, whatsapp_display, whatsapp_e164,
-                min_wholesale_pairs, min_luxury_pieces, flash_sale_ends_at
-         FROM store_settings WHERE id = 1 LIMIT 1`
-      ).first<{
-        whatsapp_number: string;
-        whatsapp_display: string;
-        whatsapp_e164: string;
-        min_wholesale_pairs: number;
-        min_luxury_pieces: number;
-        flash_sale_ends_at: string;
-      }>(),
-    ]);
-
-    const activeWaNumber = settingsRow?.whatsapp_number ?? OWNER_WHATSAPP_NUMBER;
-    const includeVault =
-      Boolean(owner) ||
-      isValidOwnerWAParam(url.searchParams.get('wa'), activeWaNumber);
-
-    const [productsRes, couponsRes] = await Promise.all([
-      env.DB.prepare(
-        `SELECT * FROM products
-         WHERE (? = 1 OR universe = 'floor') AND active = 1
-         ORDER BY created_at DESC, id ASC`
-      )
-        .bind(includeVault ? 1 : 0)
-        .all<ProductRow>(),
-      env.DB.prepare(
-        `SELECT code, description, type, value, requires_vault, active
-         FROM coupons
-         WHERE active = 1 AND (? = 1 OR requires_vault = 0)
-         ORDER BY requires_vault ASC, code ASC`
-      )
-        .bind(includeVault ? 1 : 0)
-        .all<{
-          code: string;
-          description: string;
-          type: 'percent-floor' | 'percent-vault' | 'free-shipping';
-          value: number;
-          requires_vault: number;
-          active: number;
-        }>(),
-    ]);
-
-    const products = (productsRes.results ?? []).map(mapProductRow);
-    const floorProducts = products.filter((p) => p.universe === 'floor');
-    const footwearProducts = floorProducts.filter((p) =>
-      p.category.toLowerCase().includes('calzado')
+    const payload = await buildStorefrontPayload(
+      request,
+      env,
+      url.searchParams.get('wa')
     );
-    const apparelProducts = floorProducts.filter(
-      (p) => !p.category.toLowerCase().includes('calzado')
-    );
-    const apparelCategory =
-      apparelProducts.find((p) => p.category.toLowerCase() === 'ropa')
-        ?.category ??
-      apparelProducts[0]?.category ??
-      'Ropa';
-
-    const floorPrices = floorProducts.map((p) => p.price);
-    const footwearPrices = footwearProducts.map((p) => p.price);
-    const discounts = floorProducts
-      .map((p) => p.discountPercent ?? 0)
-      .filter((n) => n > 0);
-    const soldValues = floorProducts
-      .map((p) => p.soldPercent)
-      .filter((n): n is number => typeof n === 'number' && n > 0);
-
-    const stats: Record<string, unknown> = {
-      totalFloorCount: floorProducts.length,
-      footwearCategory: footwearProducts[0]?.category ?? 'Calzado',
-      footwearCount: footwearProducts.length,
-      footwearMinPrice:
-        footwearPrices.length > 0 ? Math.min(...footwearPrices) : 0,
-      apparelCategory,
-      apparelCount: apparelProducts.length,
-      minFloorPrice: floorPrices.length > 0 ? Math.min(...floorPrices) : 0,
-      maxFloorPrice: floorPrices.length > 0 ? Math.max(...floorPrices) : 0,
-      maxDiscountPercent: discounts.length > 0 ? Math.max(...discounts) : 0,
-      avgSoldPercent:
-        soldValues.length > 0
-          ? Math.round(
-              soldValues.reduce((sum, n) => sum + n, 0) / soldValues.length
-            )
-          : 0,
-    };
-
-    if (includeVault) {
-      const vaultProducts = products.filter((p) => p.universe === 'vault');
-      const vaultPrices = vaultProducts.map((p) => p.price);
-      const brandMap = new Map<string, number>();
-      for (const vp of vaultProducts) {
-        brandMap.set(vp.brand, (brandMap.get(vp.brand) ?? 0) + 1);
-      }
-      stats.vaultCount = vaultProducts.length;
-      stats.vaultMaxPrice =
-        vaultPrices.length > 0 ? Math.max(...vaultPrices) : 0;
-      stats.vaultBrandCounts = Array.from(brandMap.entries()).map(
-        ([brand, count]) => ({ brand, count })
-      );
-    }
-
-    const settings = {
-      whatsappNumber: settingsRow?.whatsapp_number ?? OWNER_WHATSAPP_NUMBER,
-      whatsappDisplay: settingsRow?.whatsapp_display ?? '465 115 1163',
-      whatsappE164: settingsRow?.whatsapp_e164 ?? `52${OWNER_WHATSAPP_NUMBER}`,
-      minWholesalePairs: Number(settingsRow?.min_wholesale_pairs ?? 12),
-      minLuxuryPieces: Number(settingsRow?.min_luxury_pieces ?? 2),
-      flashSaleEndsAt:
-        settingsRow?.flash_sale_ends_at ??
-        new Date(Date.now() + 12 * 3600 * 1000).toISOString(),
-    };
-
-    const coupons = (couponsRes.results ?? []).map((c) => ({
-      code: c.code,
-      description: c.description,
-      type: c.type,
-      value: Number(c.value),
-      requiresVault: c.requires_vault === 1,
-      active: c.active === 1,
-    }));
-
-    return jsonResponse({ products, settings, coupons, stats });
+    return jsonResponse(payload);
   }
 
   // =========================================================================
@@ -1356,7 +1377,39 @@ export default {
       }
     }
 
-    // Serve Vite SPA Static Assets (includes /, /login, /admin, /favicon.png, /assets/*)
+    // Inject live D1 storefront bootstrap into root HTML for zero-flash instant first paint
+    if (request.method === 'GET' && url.pathname === '/') {
+      const assetRes = await env.ASSETS.fetch(request);
+      const contentType = assetRes.headers.get('content-type') || '';
+      if (assetRes.ok && contentType.includes('text/html')) {
+        try {
+          await ensureSchemaAndSingleOwner(env);
+          const payload = await buildStorefrontPayload(
+            request,
+            env,
+            url.searchParams.get('wa')
+          );
+          const html = await assetRes.text();
+          const inlineScript = `<script>window.__ONTARIO_BOOTSTRAP__=${serializeForInlineScript(payload)};</script>`;
+          const injected = html.includes('</head>')
+            ? html.replace('</head>', `${inlineScript}</head>`)
+            : `${inlineScript}${html}`;
+          const headers = new Headers(assetRes.headers);
+          headers.set('Cache-Control', 'no-store');
+          headers.delete('content-length');
+          return new Response(injected, {
+            status: assetRes.status,
+            headers,
+          });
+        } catch {
+          // Fall back cleanly to static shell if D1 bootstrap fails
+          return assetRes;
+        }
+      }
+      return assetRes;
+    }
+
+    // Serve Vite SPA Static Assets (includes /login, /admin, /favicon.png, /assets/*)
     return env.ASSETS.fetch(request);
   },
 } satisfies ExportedHandler<Env>;

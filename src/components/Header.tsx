@@ -350,9 +350,6 @@ export const Header: React.FC<HeaderProps> = ({
                 <span className="hidden sm:block font-serif text-[17px] xl:text-[19px] leading-tight tracking-[-0.02em] text-on-surface font-bold whitespace-nowrap">
                   Importaciones Ontario
                 </span>
-                <span className="hidden sm:block font-mono text-[9px] xl:text-[9.5px] tracking-[0.18em] text-outline uppercase mt-0.5 whitespace-nowrap">
-                  Importación Directa · MX
-                </span>
               </span>
             </button>
 
@@ -413,7 +410,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             {/* Buscador Inline (Tablet md y Desktop xl+) */}
             <div
-              className={`hidden md:flex lg:hidden xl:flex items-center h-10 pl-3.5 pr-1.5 rounded-full bg-surface-container-low/90 ring-1 ring-on-surface/[0.08] focus-within:ring-primary/45 focus-within:bg-surface-container-lowest transition-editorial ${
+              className={`hidden md:flex lg:hidden xl:flex items-center h-10 pl-3.5 pr-3 rounded-full bg-surface-container-low/90 ring-1 ring-on-surface/[0.08] focus-within:ring-primary/45 focus-within:bg-surface-container-lowest transition-editorial ${
                 hasVaultAccess ? 'w-56 xl:w-60' : 'w-56 xl:w-64'
               }`}
             >
@@ -452,26 +449,6 @@ export const Header: React.FC<HeaderProps> = ({
                   <MaterialIcon name="close" className="text-[15px]" />
                 </button>
               )}
-              <span
-                aria-hidden="true"
-                className="h-4 w-px bg-on-surface/10 mx-1 shrink-0"
-              />
-              <button
-                type="button"
-                aria-label="Búsqueda sugerida por voz"
-                onClick={onOpenVoiceSearch}
-                className="w-7 h-7 flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-on-surface/[0.05] shrink-0 cursor-pointer rounded-full transition-colors"
-              >
-                <MaterialIcon name="mic" className="text-[17px]" />
-              </button>
-              <button
-                type="button"
-                aria-label="Buscar por código SKU o QR"
-                onClick={onOpenQrScanner}
-                className="w-7 h-7 flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-on-surface/[0.05] shrink-0 cursor-pointer rounded-full transition-colors"
-              >
-                <MaterialIcon name="qr_code_scanner" className="text-[17px]" />
-              </button>
             </div>
 
             {/* Botón de búsqueda compacto (Móvil <768px y Laptop 1024-1279px) */}
@@ -703,17 +680,6 @@ export const Header: React.FC<HeaderProps> = ({
                     </button>
                   )}
                 </div>
-                <button
-                  type="button"
-                  aria-label="Buscar por código SKU"
-                  onClick={() => {
-                    setMobileSearchOpen(false);
-                    onOpenQrScanner();
-                  }}
-                  className="w-11 h-11 rounded-full bg-surface-container-low ring-1 ring-on-surface/[0.08] flex items-center justify-center text-on-surface-variant shrink-0"
-                >
-                  <MaterialIcon name="qr_code_scanner" className="text-[20px]" />
-                </button>
               </div>
             </motion.div>
           )}
