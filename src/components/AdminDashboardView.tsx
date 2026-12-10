@@ -1,6 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { CATALOG } from '../data/catalog';
+
+const AdminPdfImportModal = lazy(() =>
+  import('./AdminPdfImportModal').then((mod) => ({
+    default: mod.AdminPdfImportModal,
+  }))
+);
 import {
   CouponDefinition,
   Product,
@@ -127,6 +133,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
   // Create / Edit drawer state
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [pdfImportOpen, setPdfImportOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<ProductFormState>(EMPTY_FORM);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -294,6 +301,14 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
         .includes(q);
     });
   }, [products, search, universeFilter]);
+
+  const existingCategories = useMemo(
+    () =>
+      Array.from(
+        new Set(products.map((p) => p.category).filter(Boolean))
+      ),
+    [products]
+  );
 
   const stats = useMemo(() => {
     const floorCount = products.filter((p) => p.universe === 'floor').length;
@@ -1049,7 +1064,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
             {products.length > 0 && products.length < CATALOG.length && (
               <button
                 type="button"
@@ -1060,6 +1075,14 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 {seeding ? 'Sincronizando...' : 'Sincronizar base'}
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setPdfImportOpen(true)}
+              className="py-2.5 px-4 rounded-full bg-obsidian hover:bg-obsidian-elevated text-secondary-fixed ring-1 ring-on-surface/[0.12] font-label-md uppercase font-bold shadow-xs flex items-center gap-2 active:scale-[0.98] transition-editorial cursor-pointer"
+            >
+              <MaterialIcon name="picture_as_pdf" className="text-[18px]" />
+              <span>Importar PDF</span>
+            </button>
             <button
               type="button"
               onClick={openCreateDrawer}
@@ -1580,6 +1603,32 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               </div>
             </motion.aside>
           </div>
+        )}
+      </AnimatePresence>
+
+      {/* Modal de Importación Masiva desde PDF (carga diferida) */}
+      <AnimatePresence>
+        {pdfImportOpen && (
+          <Suspense
+            fallback={
+              <div className="fixed inset-0 z-50 bg-obsidian/70 backdrop-blur-sm flex items-center justify-center text-inverse-on-surface font-mono text-[12px] uppercase tracking-widest">
+                Cargando importador PDF...
+              </div>
+            }
+          >
+            <AdminPdfImportModal
+              existingProducts={products}
+              existingCategories={existingCategories}
+              onClose={() => setPdfImportOpen(false)}
+              onImported={(summary) => {
+                void loadProducts();
+                onCatalogMutated();
+                flashStatus(
+                  `PDF importado: ${summary.inserted} nuevos, ${summary.updated} actualizados, ${summary.skipped} omitidos`
+                );
+              }}
+            />
+          </Suspense>
         )}
       </AnimatePresence>
 

@@ -290,6 +290,36 @@ export async function deleteAdminProduct(id: string): Promise<void> {
   }
 }
 
+export interface BulkImportResponse {
+  inserted: number;
+  updated: number;
+  skipped: number;
+  failed: number;
+  total: number;
+  errors?: { index: number; id?: string; error: string }[];
+}
+
+export async function bulkImportAdminProducts(
+  products: Partial<AdminProduct>[],
+  mode: 'skip' | 'update'
+): Promise<BulkImportResponse> {
+  const res = await fetch(apiUrl('/api/admin/products/bulk'), {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mode, products }),
+  });
+  if (!res.ok) {
+    throw new Error(
+      await parseErrorMessage(
+        res,
+        'No se pudo completar la importación masiva en Cloudflare D1.'
+      )
+    );
+  }
+  return (await res.json()) as BulkImportResponse;
+}
+
 export async function seedInitialCatalog(
   products: Product[]
 ): Promise<{ inserted: number; total: number }> {

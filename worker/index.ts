@@ -415,7 +415,11 @@ async function resetLoginFailures(env: Env, ip: string): Promise<void> {
     .run();
 }
 
-function normalizeProductInput(input: ProductInput, generateIdIfEmpty: boolean) {
+function normalizeProductInput(
+  input: ProductInput,
+  generateIdIfEmpty: boolean,
+  allowEmptyImage = false
+) {
   const title = (input.title ?? '').trim();
   const category = (input.category ?? '').trim();
   const price = Number(input.price);
@@ -426,7 +430,7 @@ function normalizeProductInput(input: ProductInput, generateIdIfEmpty: boolean) 
   if (!Number.isFinite(price) || price <= 0) {
     return { error: 'El precio debe ser mayor a $0 MXN.' };
   }
-  if (!image) {
+  if (!image && !allowEmptyImage) {
     return { error: 'Debes subir o indicar una imagen para el artículo.' };
   }
 
@@ -1194,6 +1198,215 @@ async function handleApiRequest(
 
         return jsonResponse({ deleted: true });
       }
+    }
+
+    // Bulk import products from PDF / batch into Cloudflare D1 (skip or upsert duplicates)
+    if (method === 'POST' && path === '/api/admin/products/bulk') {
+      let body: { mode?: 'skip' | 'update'; products?: ProductInput[] };
+      try {
+        body = (await request.json()) as typeof body;
+      } catch {
+        return errorResponse(400, 'Carga masiva inválida.');
+      }
+
+      const mode: 'skip' | 'update' =
+        body.mode === 'update' ? 'update' : 'skip';
+      const list = Array.isArray(body.products) ? body.products : [];
+      if (list.length === 0) {
+        return errorResponse(400, 'Envía al menos un artículo para importar.');
+      }
+      if (list.length > 250) {
+        return errorResponse(
+          400,
+          'El lote máximo por solicitud es de 250 artículos.'
+        );
+      }
+
+      const validItems: {
+        index: number;
+        product: NonNullable<
+          Exclude<ReturnType<typeof normalizeProductInput>, { error: string }>['product']
+        >;
+      }[] = [];
+      const errors: { index: number; id?: string; error: string }[] = [];
+
+      for (let i = 0; i < list.length; i++) {
+        const raw = list[i];
+        const normalized = normalizeProductInput(raw, true, true);
+        if ('error' in normalized) {
+          errors.push({
+            index: i,
+            id: raw?.id,
+            error: normalized.error ?? 'Datos inválidos.',
+          });
+          continue;
+        }
+        validItems.push({ index: i, product: normalized.product });
+      }
+
+      if (validItems.length === 0) {
+        return jsonResponse(
+          {
+            inserted: 0,
+            updated: 0,
+            skipped: 0,
+            failed: errors.length,
+            total: list.length,
+            errors,
+          },
+          400
+        );
+      }
+
+      // Fetch existing IDs in chunks to report exact inserted / updated / skipped counts
+      const existingIds = new Set<string>();
+      const allIds = Array.from(new Set(validItems.map((v) => v.product.id)));
+      const idChunkSize = 50;
+      for (let i = 0; i < allIds.length; i += idChunkSize) {
+        const slice = allIds.slice(i, i + idChunkSize);
+        const placeholders = slice.map(() => '?').join(', ');
+        const rows = await env.DB.prepare(
+          `SELECT id FROM products WHERE id IN (${placeholders})`
+        )
+          .bind(...slice)
+          .all<{ id: string }>();
+        for (const r of rows.results ?? []) {
+          existingIds.add(r.id);
+        }
+      }
+
+      let inserted = 0;
+      let updated = 0;
+      let skipped = 0;
+      const statements: D1PreparedStatement[] = [];
+      const seenInBatch = new Set<string>();
+
+      for (const { product: p } of validItems) {
+        const existedInDb = existingIds.has(p.id);
+        const duplicatedInBatch = seenInBatch.has(p.id);
+        seenInBatch.add(p.id);
+
+        if (mode === 'skip') {
+          if (existedInDb || duplicatedInBatch) {
+            skipped += 1;
+            continue;
+          }
+          inserted += 1;
+          statements.push(
+            env.DB.prepare(
+              `INSERT OR IGNORE INTO products (
+                id, title, brand, subtitle, category, universe,
+                price, original_price, discount_percent,
+                badge_text, stock_tag, sold_percent, shipping_tag,
+                rating, review_count, image_url, image_key, image_alt,
+                fallback_icon, description, variants, placement, passport, active
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            ).bind(
+              p.id,
+              p.title,
+              p.brand,
+              p.subtitle,
+              p.category,
+              p.universe,
+              p.price,
+              p.originalPrice,
+              p.discountPercent,
+              p.badgeText,
+              p.stockTag,
+              p.soldPercent,
+              p.shippingTag,
+              p.rating,
+              p.reviewCount,
+              p.image,
+              p.imageKey,
+              p.imageAlt,
+              p.fallbackIcon,
+              p.description,
+              JSON.stringify(p.variants),
+              JSON.stringify(p.placement),
+              p.passport ? JSON.stringify(p.passport) : null,
+              p.active
+            )
+          );
+        } else {
+          if (existedInDb || duplicatedInBatch) {
+            updated += 1;
+          } else {
+            inserted += 1;
+          }
+          statements.push(
+            env.DB.prepare(
+              `INSERT INTO products (
+                id, title, brand, subtitle, category, universe,
+                price, original_price, discount_percent,
+                badge_text, stock_tag, sold_percent, shipping_tag,
+                rating, review_count, image_url, image_key, image_alt,
+                fallback_icon, description, variants, placement, passport, active
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              ON CONFLICT(id) DO UPDATE SET
+                title = excluded.title,
+                brand = excluded.brand,
+                subtitle = excluded.subtitle,
+                category = excluded.category,
+                universe = excluded.universe,
+                price = excluded.price,
+                original_price = excluded.original_price,
+                discount_percent = excluded.discount_percent,
+                badge_text = CASE WHEN excluded.badge_text != '' THEN excluded.badge_text ELSE products.badge_text END,
+                stock_tag = CASE WHEN excluded.stock_tag != '' THEN excluded.stock_tag ELSE products.stock_tag END,
+                shipping_tag = excluded.shipping_tag,
+                image_url = CASE WHEN excluded.image_url != '' THEN excluded.image_url ELSE products.image_url END,
+                image_key = CASE WHEN excluded.image_key != '' THEN excluded.image_key ELSE products.image_key END,
+                image_alt = excluded.image_alt,
+                fallback_icon = excluded.fallback_icon,
+                description = CASE WHEN excluded.description != '' THEN excluded.description ELSE products.description END,
+                variants = CASE WHEN excluded.variants != '[]' THEN excluded.variants ELSE products.variants END,
+                placement = CASE WHEN excluded.placement != '[]' THEN excluded.placement ELSE products.placement END,
+                active = excluded.active,
+                updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`
+            ).bind(
+              p.id,
+              p.title,
+              p.brand,
+              p.subtitle,
+              p.category,
+              p.universe,
+              p.price,
+              p.originalPrice,
+              p.discountPercent,
+              p.badgeText,
+              p.stockTag,
+              p.soldPercent,
+              p.shippingTag,
+              p.rating,
+              p.reviewCount,
+              p.image,
+              p.imageKey,
+              p.imageAlt,
+              p.fallbackIcon,
+              p.description,
+              JSON.stringify(p.variants),
+              JSON.stringify(p.placement),
+              p.passport ? JSON.stringify(p.passport) : null,
+              p.active
+            )
+          );
+        }
+      }
+
+      const stmtChunkSize = 35;
+      for (let i = 0; i < statements.length; i += stmtChunkSize) {
+        await env.DB.batch(statements.slice(i, i + stmtChunkSize));
+      }
+
+      return jsonResponse({
+        inserted,
+        updated,
+        skipped,
+        failed: errors.length,
+        total: list.length,
+        errors,
+      });
     }
 
     // Seed initial catalog into Cloudflare D1 in batched chunks
