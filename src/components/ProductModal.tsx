@@ -1,7 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Product, StoreSettings } from '../types/duality';
-import { formatMXN } from '../utils/commerce';
+import {
+  formatMXN,
+  resolveProductQuantityBenefit,
+} from '../utils/commerce';
 import { buildOwnerWhatsAppLink } from '../utils/vaultAccess';
 import { MaterialIcon } from './MaterialIcon';
 import { PopularBadge } from './PopularBadge';
@@ -27,12 +30,36 @@ export const ProductModal: React.FC<ProductModalProps> = ({
   const [selectedVariant, setSelectedVariant] = useState<string | undefined>(
     undefined
   );
+  const [quantity, setQuantity] = useState<number>(1);
 
   useEffect(() => {
     if (product) {
       setSelectedVariant(product.variants?.[0]);
+      setQuantity(1);
     }
   }, [product]);
+
+  const quantityBenefit = useMemo(
+    () => (product ? resolveProductQuantityBenefit(product, quantity) : null),
+    [product, quantity]
+  );
+
+  const effectiveUnitPrice =
+    quantityBenefit?.effectiveUnitPrice ?? product?.price ?? 0;
+  const hasTierActive = Boolean(
+    product &&
+      quantityBenefit?.activeTier &&
+      effectiveUnitPrice < product.price
+  );
+  const lineSubtotal = effectiveUnitPrice * quantity;
+
+  const updateQuantity = (next: number) => {
+    if (!Number.isFinite(next)) {
+      setQuantity(1);
+      return;
+    }
+    setQuantity(Math.min(999, Math.max(1, Math.floor(next))));
+  };
 
   useEffect(() => {
     if (!product) return;
@@ -46,7 +73,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
   const isVault = product?.universe === 'vault';
   const whatsappProductUrl = product
     ? buildOwnerWhatsAppLink(
-        `Hola Importaciones Ontario, me interesa el artículo: ${product.brand} — ${product.title}${selectedVariant ? ` (${selectedVariant})` : ''} por ${formatMXN(product.price)}.`,
+        `Hola Importaciones Ontario, me interesan ${quantity} unidad${quantity === 1 ? '' : 'es'} de: ${product.brand} — ${product.title}${selectedVariant ? ` (${selectedVariant})` : ''} por ${formatMXN(lineSubtotal)}.`,
         settings.whatsappE164
       )
     : '';
@@ -157,18 +184,35 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                     {product.title}
                   </h2>
 
-                  <div className="flex items-baseline gap-3 tabular-nums">
+                  <div className="flex flex-wrap items-baseline gap-3 tabular-nums">
                     <span
                       className={`font-mono text-[28px] font-bold ${
                         isVault ? 'text-secondary-fixed' : 'text-primary'
                       }`}
                     >
-                      {formatMXN(product.price)}
+                      {formatMXN(effectiveUnitPrice)}
                     </span>
-                    {product.originalPrice && (
-                      <span className="font-mono text-[15px] text-outline line-through">
-                        {formatMXN(product.originalPrice)}
-                      </span>
+                    {hasTierActive ? (
+                      <>
+                        <span className="font-mono text-[15px] text-outline line-through">
+                          {formatMXN(product.price)}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full font-mono text-[10.5px] font-bold uppercase ${
+                            isVault
+                              ? 'bg-secondary-fixed/20 text-secondary-fixed'
+                              : 'bg-emerald-500/15 text-emerald-700'
+                          }`}
+                        >
+                          Mayoreo ({quantityBenefit?.activeTier?.minQty}+ pzas)
+                        </span>
+                      </>
+                    ) : (
+                      product.originalPrice && (
+                        <span className="font-mono text-[15px] text-outline line-through">
+                          {formatMXN(product.originalPrice)}
+                        </span>
+                      )
                     )}
                   </div>
 
@@ -217,49 +261,51 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                           {[...product.quantityPromo.tiers]
                             .sort((a, b) => a.minQty - b.minQty)
-                            .map((tier) => (
-                              <button
-                                key={tier.minQty}
-                                type="button"
-                                onClick={() => {
-                                  onAddToCart(
-                                    product,
-                                    selectedVariant,
-                                    tier.minQty
-                                  );
-                                  onClose();
-                                }}
-                                title={`Agregar ${tier.minQty} piezas a ${formatMXN(tier.unitPrice)} c/u`}
-                                className={`px-3 py-2 rounded-xl text-left transition-colors cursor-pointer ring-1 ${
-                                  isVault
-                                    ? 'bg-white/[0.06] hover:bg-white/[0.12] ring-white/[0.1]'
-                                    : 'bg-surface-container-lowest hover:bg-emerald-500/10 ring-emerald-600/15'
-                                }`}
-                              >
-                                <span
-                                  className={`font-mono text-[10px] uppercase block ${
-                                    isVault
-                                      ? 'text-surface-variant/80'
-                                      : 'text-outline'
+                            .map((tier) => {
+                              const isActiveTier =
+                                quantityBenefit?.activeTier?.minQty ===
+                                tier.minQty;
+                              return (
+                                <button
+                                  key={tier.minQty}
+                                  type="button"
+                                  onClick={() => updateQuantity(tier.minQty)}
+                                  title={`Seleccionar ${tier.minQty} piezas a ${formatMXN(tier.unitPrice)} c/u`}
+                                  className={`px-3 py-2 rounded-xl text-left transition-colors cursor-pointer ring-1 ${
+                                    isActiveTier
+                                      ? isVault
+                                        ? 'bg-secondary-fixed/20 ring-secondary-fixed'
+                                        : 'bg-emerald-500/15 ring-emerald-600'
+                                      : isVault
+                                      ? 'bg-white/[0.06] hover:bg-white/[0.12] ring-white/[0.1]'
+                                      : 'bg-surface-container-lowest hover:bg-emerald-500/10 ring-emerald-600/15'
                                   }`}
                                 >
-                                  Desde {tier.minQty} pzas
-                                </span>
-                                <span
-                                  className={`font-mono text-[14px] font-bold block tabular-nums ${
-                                    isVault
-                                      ? 'text-secondary-fixed'
-                                      : 'text-emerald-800'
-                                  }`}
-                                >
-                                  {formatMXN(tier.unitPrice)}
-                                  <span className="text-[10px] font-normal opacity-80">
-                                    {' '}
-                                    c/u
+                                  <span
+                                    className={`font-mono text-[10px] uppercase block ${
+                                      isVault
+                                        ? 'text-surface-variant/80'
+                                        : 'text-outline'
+                                    }`}
+                                  >
+                                    Desde {tier.minQty} pzas
                                   </span>
-                                </span>
-                              </button>
-                            ))}
+                                  <span
+                                    className={`font-mono text-[14px] font-bold block tabular-nums ${
+                                      isVault
+                                        ? 'text-secondary-fixed'
+                                        : 'text-emerald-800'
+                                    }`}
+                                  >
+                                    {formatMXN(tier.unitPrice)}
+                                    <span className="text-[10px] font-normal opacity-80">
+                                      {' '}
+                                      c/u
+                                    </span>
+                                  </span>
+                                </button>
+                              );
+                            })}
                         </div>
                       </div>
                     )}
@@ -311,21 +357,16 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                         </div>
                         <button
                           type="button"
-                          onClick={() => {
-                            onAddToCart(
-                              product,
-                              selectedVariant,
-                              product.quantityPromo?.buyQty ?? 1
-                            );
-                            onClose();
-                          }}
+                          onClick={() =>
+                            updateQuantity(product.quantityPromo?.buyQty ?? 1)
+                          }
                           className={`px-3 py-1.5 rounded-full font-mono text-[10.5px] uppercase font-bold shrink-0 cursor-pointer transition-colors ${
                             isVault
                               ? 'bg-secondary-fixed text-on-secondary-fixed hover:bg-secondary-fixed-dim'
                               : 'bg-emerald-700 hover:bg-emerald-800 text-white'
                           }`}
                         >
-                          +{product.quantityPromo.buyQty} pzas
+                          Elegir {product.quantityPromo.buyQty}
                         </button>
                       </div>
                     )}
@@ -433,13 +474,106 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   )}
                 </div>
 
-                {/* Acciones */}
-                <div className="flex flex-col gap-2.5 pt-2">
+                {/* Selector de cantidad + Acciones */}
+                <div className="flex flex-col gap-3 pt-2">
+                  <div
+                    className={`flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl ring-1 ${
+                      isVault
+                        ? 'bg-white/[0.05] ring-white/[0.1]'
+                        : 'bg-surface-container-low ring-on-surface/[0.07]'
+                    }`}
+                  >
+                    <div className="flex flex-col">
+                      <span
+                        className={`font-mono text-[10px] uppercase tracking-wider ${
+                          isVault ? 'text-surface-variant/75' : 'text-outline'
+                        }`}
+                      >
+                        Cantidad
+                      </span>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span
+                          className={`font-mono text-[13px] font-bold tabular-nums ${
+                            isVault
+                              ? 'text-secondary-fixed'
+                              : 'text-on-surface'
+                          }`}
+                        >
+                          {formatMXN(lineSubtotal)}
+                        </span>
+                        {quantityBenefit && quantityBenefit.giftQty > 0 && (
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-mono text-[10px] font-bold ${
+                              isVault
+                                ? 'bg-secondary-fixed/20 text-secondary-fixed'
+                                : 'bg-emerald-500/15 text-emerald-700'
+                            }`}
+                          >
+                            +{quantityBenefit.giftQty} de regalo
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div
+                      className={`inline-flex items-center gap-1 rounded-full p-1 ring-1 ${
+                        isVault
+                          ? 'bg-white/[0.08] ring-white/[0.12]'
+                          : 'bg-surface-container-lowest ring-on-surface/[0.08]'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        aria-label="Disminuir cantidad"
+                        disabled={quantity <= 1}
+                        onClick={() => updateQuantity(quantity - 1)}
+                        className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
+                          isVault
+                            ? 'hover:bg-white/[0.14] text-inverse-on-surface'
+                            : 'hover:bg-surface-container-high text-on-surface'
+                        }`}
+                      >
+                        <MaterialIcon name="remove" className="text-[17px]" />
+                      </button>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        max={999}
+                        aria-label="Cantidad de unidades a añadir"
+                        value={quantity}
+                        onChange={(e) => {
+                          const parsed = parseInt(e.target.value, 10);
+                          if (!Number.isNaN(parsed)) {
+                            updateQuantity(parsed);
+                          }
+                        }}
+                        className={`w-12 text-center bg-transparent font-mono text-[14px] font-bold tabular-nums focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
+                          isVault
+                            ? 'text-inverse-on-surface'
+                            : 'text-on-surface'
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        aria-label="Aumentar cantidad"
+                        onClick={() => updateQuantity(quantity + 1)}
+                        className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                          isVault
+                            ? 'hover:bg-white/[0.14] text-inverse-on-surface'
+                            : 'hover:bg-surface-container-high text-on-surface'
+                        }`}
+                      >
+                        <MaterialIcon name="add" className="text-[17px]" />
+                      </button>
+                    </div>
+                  </div>
+
                   <div className="flex items-center gap-2.5">
                     <button
                       type="button"
                       onClick={() => {
-                        onAddToCart(product, selectedVariant);
+                        onAddToCart(product, selectedVariant, quantity);
                         onClose();
                       }}
                       className={`flex-1 py-3 px-5 rounded-full font-label-md uppercase font-bold flex items-center justify-center gap-2 shadow-md transition-editorial active:scale-[0.98] cursor-pointer ${
@@ -452,7 +586,11 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                         name={isVault ? 'verified_user' : 'add_shopping_cart'}
                         className="text-[18px]"
                       />
-                      <span>Añadir a la Bolsa</span>
+                      <span>
+                        {quantity > 1
+                          ? `Añadir ${quantity} a la Bolsa`
+                          : 'Añadir a la Bolsa'}
+                      </span>
                     </button>
 
                     <button
