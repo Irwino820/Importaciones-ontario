@@ -9,6 +9,7 @@ import {
 } from '../types/duality';
 import { formatMXN, getProductPromoChipLabel } from '../utils/commerce';
 import { buildOwnerWhatsAppLink } from '../utils/vaultAccess';
+import { CardQuantityAdd } from './CardQuantityAdd';
 import { MaterialIcon } from './MaterialIcon';
 import { PopularBadge } from './PopularBadge';
 import { SafeImage } from './SafeImage';
@@ -22,7 +23,7 @@ interface HomeDualHubProps {
   products: Product[];
   settings: StoreSettings;
   stats: StorefrontStats;
-  onAddToCart: (product: Product, variant?: string) => void;
+  onAddToCart: (product: Product, variant?: string, quantity?: number) => void;
   onAddComboToCart: (comboProducts: Product[]) => void;
   onInspectProduct: (product: Product) => void;
   onNavigate: (
@@ -768,17 +769,11 @@ export const HomeDualHub: React.FC<HomeDualHubProps> = ({
                           </div>
                         </>
                       )}
-                    <button
-                      type="button"
-                      onClick={() => onAddToCart(item, item.variants?.[0])}
-                      className="w-full py-2.5 px-4 rounded-full bg-obsidian hover:bg-primary text-inverse-on-surface font-label-md uppercase tracking-wider flex items-center justify-center gap-2 active:scale-[0.98] transition-editorial cursor-pointer"
-                    >
-                      <MaterialIcon
-                        name="add_shopping_cart"
-                        className="text-[17px]"
-                      />
-                      <span>Añadir a la bolsa</span>
-                    </button>
+                    <CardQuantityAdd
+                      product={item}
+                      onAddToCart={onAddToCart}
+                      fullLabel
+                    />
                   </div>
                 </div>
               </motion.article>
@@ -1177,24 +1172,26 @@ export const HomeDualHub: React.FC<HomeDualHubProps> = ({
                       </button>
                     </div>
 
-                    <div className="mt-4 pt-3 border-t border-on-surface/[0.06] flex items-center justify-between gap-2">
+                    <div className="mt-4 pt-3 border-t border-on-surface/[0.06] flex flex-col gap-3">
                       <div className="tabular-nums min-w-0">
-                        <span
-                          className={`font-mono text-[17px] font-bold block ${
-                            isVault ? 'text-tertiary' : 'text-primary'
-                          }`}
-                        >
-                          {formatMXN(item.price)}
-                        </span>
-                        <span
-                          className={`block font-mono text-[11px] text-outline ${
-                            item.originalPrice ? 'line-through' : ''
-                          }`}
-                        >
-                          {item.originalPrice
-                            ? formatMXN(item.originalPrice)
-                            : 'Certificado Oficial'}
-                        </span>
+                        <div className="flex items-baseline gap-2">
+                          <span
+                            className={`font-mono text-[17px] font-bold ${
+                              isVault ? 'text-tertiary' : 'text-primary'
+                            }`}
+                          >
+                            {formatMXN(item.price)}
+                          </span>
+                          <span
+                            className={`font-mono text-[11px] text-outline ${
+                              item.originalPrice ? 'line-through' : ''
+                            }`}
+                          >
+                            {item.originalPrice
+                              ? formatMXN(item.originalPrice)
+                              : 'Certificado Oficial'}
+                          </span>
+                        </div>
                         {getProductPromoChipLabel(item) && (
                           <span className="mt-1 inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-emerald-700 leading-tight max-w-full">
                             <MaterialIcon
@@ -1212,28 +1209,10 @@ export const HomeDualHub: React.FC<HomeDualHubProps> = ({
                         )}
                       </div>
 
-                      {isVault ? (
-                        <button
-                          type="button"
-                          aria-label={`Inspeccionar ${item.title}`}
-                          onClick={() => onInspectProduct(item)}
-                          className="w-10 h-10 rounded-full bg-obsidian text-secondary-fixed hover:bg-tertiary hover:text-white flex items-center justify-center shadow-sm active:scale-95 transition-editorial cursor-pointer shrink-0"
-                        >
-                          <MaterialIcon name="diamond" className="text-[18px]" />
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          aria-label={`Añadir ${item.title} a la bolsa`}
-                          onClick={() => onAddToCart(item, item.variants?.[0])}
-                          className="w-10 h-10 rounded-full bg-obsidian text-inverse-on-surface hover:bg-primary flex items-center justify-center shadow-sm active:scale-95 transition-editorial cursor-pointer shrink-0"
-                        >
-                          <MaterialIcon
-                            name="add_shopping_cart"
-                            className="text-[18px]"
-                          />
-                        </button>
-                      )}
+                      <CardQuantityAdd
+                        product={item}
+                        onAddToCart={onAddToCart}
+                      />
                     </div>
                   </div>
                 </motion.article>

@@ -6,6 +6,7 @@ import {
   formatMXN,
   getProductPromoChipLabel,
 } from '../utils/commerce';
+import { CardQuantityAdd } from './CardQuantityAdd';
 import { MaterialIcon } from './MaterialIcon';
 import { PopularBadge } from './PopularBadge';
 import { SafeImage } from './SafeImage';
@@ -20,7 +21,7 @@ interface ExploreViewProps {
   searchQuery: string;
   onSearchChange: (q: string) => void;
   countdown: { hours: string; minutes: string; seconds: string };
-  onAddToCart: (product: Product, variant?: string) => void;
+  onAddToCart: (product: Product, variant?: string, quantity?: number) => void;
   onInspectProduct: (product: Product) => void;
   favoriteIds: string[];
   onToggleFavorite: (productId: string) => void;
@@ -391,20 +392,22 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                     </button>
                   </div>
 
-                  <div className="mt-4 pt-3 border-t border-on-surface/[0.06] flex items-center justify-between gap-2">
+                  <div className="mt-4 pt-3 border-t border-on-surface/[0.06] flex flex-col gap-3">
                     <div className="tabular-nums">
-                      <span
-                        className={`font-mono text-[17px] font-bold block ${
-                          isVault ? 'text-tertiary' : 'text-primary'
-                        }`}
-                      >
-                        {formatMXN(item.price)}
-                      </span>
-                      {item.originalPrice && (
-                        <span className="block font-mono text-[11px] text-outline line-through">
-                          {formatMXN(item.originalPrice)}
+                      <div className="flex items-baseline gap-2">
+                        <span
+                          className={`font-mono text-[17px] font-bold ${
+                            isVault ? 'text-tertiary' : 'text-primary'
+                          }`}
+                        >
+                          {formatMXN(item.price)}
                         </span>
-                      )}
+                        {item.originalPrice && (
+                          <span className="font-mono text-[11px] text-outline line-through">
+                            {formatMXN(item.originalPrice)}
+                          </span>
+                        )}
+                      </div>
                       {promoChip && (
                         <span className="mt-1 inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-emerald-700 leading-tight">
                           <MaterialIcon
@@ -420,25 +423,10 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                       )}
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() =>
-                        isVault
-                          ? onInspectProduct(item)
-                          : onAddToCart(item, item.variants?.[0])
-                      }
-                      className={`px-3.5 py-2 rounded-full font-label-sm uppercase font-bold flex items-center gap-1.5 transition-editorial active:scale-[0.97] cursor-pointer whitespace-nowrap ${
-                        isVault
-                          ? 'bg-obsidian text-secondary-fixed hover:bg-tertiary hover:text-white'
-                          : 'bg-obsidian text-inverse-on-surface hover:bg-primary'
-                      }`}
-                    >
-                      <MaterialIcon
-                        name={isVault ? 'diamond' : 'add_shopping_cart'}
-                        className="text-[15px]"
-                      />
-                      <span>{isVault ? 'Ver pieza' : 'Añadir'}</span>
-                    </button>
+                    <CardQuantityAdd
+                      product={item}
+                      onAddToCart={onAddToCart}
+                    />
                   </div>
                 </div>
               </article>

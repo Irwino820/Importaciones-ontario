@@ -5,6 +5,7 @@ import {
   buildOwnerInviteStoreUrl,
   buildOwnerWhatsAppLink,
 } from '../utils/vaultAccess';
+import { CardQuantityAdd } from './CardQuantityAdd';
 import { MaterialIcon } from './MaterialIcon';
 import { PopularBadge } from './PopularBadge';
 import { SafeImage } from './SafeImage';
@@ -14,7 +15,7 @@ interface BoutiqueViewProps {
   settings: StoreSettings;
   stats: StorefrontStats;
   onInspectProduct: (product: Product) => void;
-  onAddToCart: (product: Product, variant?: string) => void;
+  onAddToCart: (product: Product, variant?: string, quantity?: number) => void;
   onOpenCertificateModal: () => void;
   onRevokeVaultAccess: () => void;
 }
@@ -307,24 +308,21 @@ export const BoutiqueView: React.FC<BoutiqueViewProps> = ({
                         )}
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          aria-label={`Ver pasaporte de ${item.brand} ${item.title}`}
-                          onClick={() => setSelectedPassportProduct(item)}
-                          className="w-10 h-10 rounded-full bg-white/[0.08] text-secondary-fixed hover:bg-white/[0.16] flex items-center justify-center transition-colors cursor-pointer"
-                        >
-                          <MaterialIcon name="qr_code_2" className="text-[19px]" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onAddToCart(item, item.variants?.[0])}
-                          className="py-2.5 px-4 rounded-full bg-secondary-fixed hover:bg-secondary-fixed-dim text-on-secondary-fixed font-label-md uppercase font-bold active:scale-[0.98] transition-editorial cursor-pointer whitespace-nowrap"
-                        >
-                          Añadir
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        aria-label={`Ver pasaporte de ${item.brand} ${item.title}`}
+                        onClick={() => setSelectedPassportProduct(item)}
+                        className="w-9 h-9 rounded-full bg-white/[0.08] text-secondary-fixed hover:bg-white/[0.16] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                      >
+                        <MaterialIcon name="qr_code_2" className="text-[18px]" />
+                      </button>
                     </div>
+
+                    <CardQuantityAdd
+                      product={item}
+                      onAddToCart={onAddToCart}
+                      isVault
+                    />
 
                     <a
                       href={reserveUrl}
