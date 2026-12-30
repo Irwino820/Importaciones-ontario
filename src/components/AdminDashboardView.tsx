@@ -9,7 +9,9 @@ const AdminPdfImportModal = lazy(() =>
 );
 import {
   CouponDefinition,
+  GlobalQuantityPromo,
   Product,
+  QuantityPromo,
   StoreSettings,
   Universe,
 } from '../types/duality';
@@ -28,7 +30,7 @@ import {
   updateAdminSettings,
   uploadProductImageToR2,
 } from '../utils/adminApi';
-import { formatMXN } from '../utils/commerce';
+import { formatMXN, getProductPromoChipLabel } from '../utils/commerce';
 import { MaterialIcon } from './MaterialIcon';
 import { SafeImage } from './SafeImage';
 
@@ -59,6 +61,10 @@ interface ProductFormState {
   variantsText: string;
   placement: Product['placement'];
   active: boolean;
+  promoMode: 'none' | 'tiered' | 'gift';
+  promoTiers: { minQty: string; unitPrice: string }[];
+  promoBuyQty: string;
+  promoFreeQty: string;
 }
 
 const EMPTY_FORM: ProductFormState = {
@@ -81,6 +87,10 @@ const EMPTY_FORM: ProductFormState = {
   variantsText: 'Talla 6 (26 MX), Talla 7 (27 MX), Talla 8 (28 MX), Talla 9 (29 MX), Talla 10 (30 MX)',
   placement: ['discovery'],
   active: true,
+  promoMode: 'none',
+  promoTiers: [],
+  promoBuyQty: '5',
+  promoFreeQty: '1',
 };
 
 const PLACEMENT_OPTIONS: { id: Product['placement'][number]; label: string }[] = [
@@ -117,6 +127,19 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const [settingsForm, setSettingsForm] = useState<StoreSettings | null>(null);
   const [flashEndLocal, setFlashEndLocal] = useState('');
   const [savingSettings, setSavingSettings] = useState(false);
+  const [globalPromoEnabled, setGlobalPromoEnabled] = useState(false);
+  const [globalPromoMode, setGlobalPromoMode] = useState<'tiered' | 'gift'>(
+    'tiered'
+  );
+  const [globalPromoTiers, setGlobalPromoTiers] = useState<
+    { minQty: string; discountPercent: string }[]
+  >([
+    { minQty: '3', discountPercent: '5' },
+    { minQty: '6', discountPercent: '10' },
+  ]);
+  const [globalPromoBuyQty, setGlobalPromoBuyQty] = useState('5');
+  const [globalPromoFreeQty, setGlobalPromoFreeQty] = useState('1');
+  const [savingGlobalPromo, setSavingGlobalPromo] = useState(false);
   const [coupons, setCoupons] = useState<CouponDefinition[]>([]);
   const [couponDrafts, setCouponDrafts] = useState<
     Record<string, { description: string; value: string; active: boolean }>
@@ -194,6 +217,23 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       const data = await fetchAdminSettings();
       setSettingsForm(data.settings);
       setFlashEndLocal(toDatetimeLocalValue(data.settings.flashSaleEndsAt));
+      const gp = data.settings.globalQuantityPromo;
+      if (gp) {
+        setGlobalPromoEnabled(Boolean(gp.enabled));
+        setGlobalPromoMode(gp.mode === 'gift' ? 'gift' : 'tiered');
+        if (gp.tiers && gp.tiers.length > 0) {
+          setGlobalPromoTiers(
+            gp.tiers.map((t) => ({
+              minQty: String(t.minQty),
+              discountPercent: String(t.discountPercent),
+            }))
+          );
+        }
+        if (gp.buyQty) setGlobalPromoBuyQty(String(gp.buyQty));
+        if (gp.freeQty) setGlobalPromoFreeQty(String(gp.freeQty));
+      } else {
+        setGlobalPromoEnabled(false);
+      }
       setCoupons(data.coupons);
       const drafts: Record<
         string,
@@ -260,6 +300,85 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     setSettingsForm((prev) =>
       prev ? { ...prev, flashSaleEndsAt: nextIso } : prev
     );
+  };
+
+  const handleSaveGlobalPromo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (savingGlobalPromo) return;
+
+    let payload: GlobalQuantityPromo;
+    if (globalPromoMode === 'tiered') {
+      const tiers = globalPromoTiers
+        .map((row) => ({
+          minQty: Math.floor(Number(row.minQty)),
+          discountPercent: Math.floor(Number(row.discountPercent)),
+        }))
+        .filter(
+          (row) =>
+            Number.isFinite(row.minQty) &&
+            row.minQty >= 2 &&
+            Number.isFinite(row.discountPercent) &&
+            row.discountPercent >= 1 &&
+            row.discountPercent <= 90
+        )
+        .sort((a, b) => a.minQty - b.minQty);
+
+      if (globalPromoEnabled && tiers.length === 0) {
+        setError(
+          'Agrega al menos un escalón válido (mínimo 2 piezas y 1% a 90% de descuento).'
+        );
+        return;
+      }
+      payload = {
+        enabled: globalPromoEnabled,
+        mode: 'tiered',
+        tiers,
+      };
+    } else {
+      const buyQty = Math.floor(Number(globalPromoBuyQty));
+      const freeQty = Math.floor(Number(globalPromoFreeQty));
+      if (
+        globalPromoEnabled &&
+        (!Number.isFinite(buyQty) ||
+          buyQty < 1 ||
+          !Number.isFinite(freeQty) ||
+          freeQty < 1)
+      ) {
+        setError(
+          'Ingresa cantidades válidas para la promoción global de regalo (mínimo 1).'
+        );
+        return;
+      }
+      payload = {
+        enabled: globalPromoEnabled,
+        mode: 'gift',
+        buyQty: Math.max(1, buyQty || 5),
+        freeQty: Math.max(1, freeQty || 1),
+      };
+    }
+
+    setSavingGlobalPromo(true);
+    setError(null);
+    try {
+      const saved = await updateAdminSettings({
+        globalQuantityPromo: payload,
+      });
+      setSettingsForm(saved);
+      onCatalogMutated();
+      flashStatus(
+        payload.enabled
+          ? 'Promoción global por cantidad activada en Cloudflare D1'
+          : 'Promoción global por cantidad desactivada en Cloudflare D1'
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo guardar la promoción global en D1.'
+      );
+    } finally {
+      setSavingGlobalPromo(false);
+    }
   };
 
   const handleSaveCoupon = async (coupon: CouponDefinition) => {
@@ -342,6 +461,16 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
   const openEditDrawer = (item: AdminProduct) => {
     setEditingId(item.id);
+    const qp = item.quantityPromo;
+    const promoMode: 'none' | 'tiered' | 'gift' =
+      qp?.mode === 'tiered' || qp?.mode === 'gift' ? qp.mode : 'none';
+    const promoTiers =
+      qp?.mode === 'tiered' && qp.tiers?.length
+        ? qp.tiers.map((t) => ({
+            minQty: String(t.minQty),
+            unitPrice: String(t.unitPrice),
+          }))
+        : [];
     setForm({
       id: item.id,
       title: item.title,
@@ -362,6 +491,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       variantsText: (item.variants ?? []).join(', '),
       placement: item.placement ?? [],
       active: item.active ?? true,
+      promoMode,
+      promoTiers,
+      promoBuyQty: qp?.buyQty ? String(qp.buyQty) : '5',
+      promoFreeQty: qp?.freeQty ? String(qp.freeQty) : '1',
     });
     setDrawerError(null);
     setDrawerOpen(true);
@@ -411,6 +544,46 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       return;
     }
 
+    let quantityPromo: QuantityPromo = { mode: 'none' };
+    if (form.promoMode === 'tiered') {
+      const tiers = form.promoTiers
+        .map((t) => ({
+          minQty: Math.floor(Number(t.minQty)),
+          unitPrice: Number(t.unitPrice),
+        }))
+        .filter(
+          (t) =>
+            Number.isFinite(t.minQty) &&
+            t.minQty >= 2 &&
+            Number.isFinite(t.unitPrice) &&
+            t.unitPrice > 0
+        )
+        .sort((a, b) => a.minQty - b.minQty);
+
+      if (tiers.length === 0) {
+        setDrawerError(
+          'Agrega al menos un escalón válido (mínimo 2 piezas y precio mayor a $0 MXN).'
+        );
+        return;
+      }
+      quantityPromo = { mode: 'tiered', tiers };
+    } else if (form.promoMode === 'gift') {
+      const buyQty = Math.floor(Number(form.promoBuyQty));
+      const freeQty = Math.floor(Number(form.promoFreeQty));
+      if (
+        !Number.isFinite(buyQty) ||
+        buyQty < 1 ||
+        !Number.isFinite(freeQty) ||
+        freeQty < 1
+      ) {
+        setDrawerError(
+          'Ingresa cantidades válidas para la promoción de regalo (mínimo 1).'
+        );
+        return;
+      }
+      quantityPromo = { mode: 'gift', buyQty, freeQty };
+    }
+
     const variants = form.variantsText
       .split(',')
       .map((s) => s.trim())
@@ -439,6 +612,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       variants,
       placement: form.placement,
       active: form.active,
+      quantityPromo,
     };
 
     setDrawerError(null);
@@ -1062,6 +1236,237 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 </div>
               )}
             </div>
+
+            {/* Promoción Global por Cantidad (Piezas Surtidas en Bolsa) */}
+            <form
+              onSubmit={handleSaveGlobalPromo}
+              className="lg:col-span-12 rounded-[24px] bg-surface-container-lowest ring-1 ring-on-surface/[0.08] p-6 flex flex-col gap-5 shadow-xs"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-emerald-700 block">
+                    Mayoreo Surtido · store_settings.global_quantity_promo
+                  </span>
+                  <h2 className="font-serif text-[22px] font-bold text-on-surface mt-0.5">
+                    Promoción Global por Cantidad (Piezas Surtidas)
+                  </h2>
+                  <p className="font-body-sm text-on-surface-variant mt-1 max-w-2xl">
+                    Activa una regla automática en toda la bolsa cuando el
+                    cliente combina cualquier modelo: descuento porcentual
+                    escalonado por total de piezas, o pieza(s) surtida(s) de
+                    regalo. También puedes configurar precios escalonados o
+                    regalos individuales al editar cada artículo.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={globalPromoEnabled}
+                  onClick={() => setGlobalPromoEnabled((prev) => !prev)}
+                  className={`px-4 py-2 rounded-full font-mono text-[11px] uppercase font-bold inline-flex items-center gap-2 transition-colors cursor-pointer shrink-0 ${
+                    globalPromoEnabled
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : 'bg-surface-container-high text-on-surface-variant ring-1 ring-on-surface/[0.08]'
+                  }`}
+                >
+                  <MaterialIcon
+                    name={globalPromoEnabled ? 'toggle_on' : 'toggle_off'}
+                    className="text-[20px]"
+                  />
+                  <span>
+                    {globalPromoEnabled
+                      ? 'Promo Global Activa'
+                      : 'Promo Global Apagada'}
+                  </span>
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setGlobalPromoMode('tiered')}
+                  className={`px-4 py-2 rounded-full font-label-md flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    globalPromoMode === 'tiered'
+                      ? 'bg-obsidian text-secondary-fixed shadow-xs'
+                      : 'bg-surface-container-low text-on-surface-variant ring-1 ring-on-surface/[0.08]'
+                  }`}
+                >
+                  <MaterialIcon name="percent" className="text-[16px]" />
+                  <span>Descuento escalonado (%)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGlobalPromoMode('gift')}
+                  className={`px-4 py-2 rounded-full font-label-md flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    globalPromoMode === 'gift'
+                      ? 'bg-obsidian text-secondary-fixed shadow-xs'
+                      : 'bg-surface-container-low text-on-surface-variant ring-1 ring-on-surface/[0.08]'
+                  }`}
+                >
+                  <MaterialIcon name="redeem" className="text-[16px]" />
+                  <span>Pieza(s) de regalo surtidas</span>
+                </button>
+              </div>
+
+              {globalPromoMode === 'tiered' ? (
+                <div className="flex flex-col gap-3">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {globalPromoTiers.map((row, idx) => (
+                      <div
+                        key={idx}
+                        className="p-3.5 rounded-2xl bg-surface-container-low/75 ring-1 ring-on-surface/[0.08] flex items-end gap-2.5"
+                      >
+                        <label className="flex-1 flex flex-col gap-1">
+                          <span className="font-mono text-[9.5px] uppercase text-outline">
+                            Desde (pzas)
+                          </span>
+                          <input
+                            type="number"
+                            min={2}
+                            step={1}
+                            value={row.minQty}
+                            onChange={(e) =>
+                              setGlobalPromoTiers((prev) =>
+                                prev.map((r, i) =>
+                                  i === idx
+                                    ? { ...r, minQty: e.target.value }
+                                    : r
+                                )
+                              )
+                            }
+                            className="w-full px-3 py-2 rounded-xl bg-surface-container-lowest ring-1 ring-on-surface/[0.1] font-mono text-[13px] font-bold text-on-surface focus:outline-none focus:ring-primary tabular-nums"
+                          />
+                        </label>
+                        <label className="flex-1 flex flex-col gap-1">
+                          <span className="font-mono text-[9.5px] uppercase text-outline">
+                            Descuento (%)
+                          </span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={90}
+                            step={1}
+                            value={row.discountPercent}
+                            onChange={(e) =>
+                              setGlobalPromoTiers((prev) =>
+                                prev.map((r, i) =>
+                                  i === idx
+                                    ? { ...r, discountPercent: e.target.value }
+                                    : r
+                                )
+                              )
+                            }
+                            className="w-full px-3 py-2 rounded-xl bg-surface-container-lowest ring-1 ring-on-surface/[0.1] font-mono text-[13px] font-bold text-emerald-700 focus:outline-none focus:ring-primary tabular-nums"
+                          />
+                        </label>
+                        {globalPromoTiers.length > 1 && (
+                          <button
+                            type="button"
+                            aria-label="Eliminar escalón global"
+                            onClick={() =>
+                              setGlobalPromoTiers((prev) =>
+                                prev.filter((_, i) => i !== idx)
+                              )
+                            }
+                            className="w-9 h-9 rounded-full bg-surface-container-lowest hover:bg-error-container hover:text-on-error-container flex items-center justify-center text-outline cursor-pointer shrink-0 transition-colors"
+                          >
+                            <MaterialIcon
+                              name="delete_outline"
+                              className="text-[17px]"
+                            />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setGlobalPromoTiers((prev) => [
+                          ...prev,
+                          {
+                            minQty: String(
+                              Math.max(
+                                3,
+                                (Number(prev[prev.length - 1]?.minQty) || 3) + 3
+                              )
+                            ),
+                            discountPercent: String(
+                              Math.min(
+                                50,
+                                (Number(
+                                  prev[prev.length - 1]?.discountPercent
+                                ) || 5) + 5
+                              )
+                            ),
+                          },
+                        ])
+                      }
+                      className="px-4 py-2 rounded-full bg-surface-container-low hover:bg-surface-container-high ring-1 ring-on-surface/[0.08] font-mono text-[11px] uppercase font-semibold text-on-surface inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <MaterialIcon name="add" className="text-[15px]" />
+                      <span>Agregar escalón</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 max-w-lg gap-4">
+                  <label className="flex flex-col gap-1">
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-outline">
+                      Por cada (piezas surtidas)
+                    </span>
+                    <input
+                      type="number"
+                      min={1}
+                      step={1}
+                      value={globalPromoBuyQty}
+                      onChange={(e) => setGlobalPromoBuyQty(e.target.value)}
+                      className="px-3.5 py-2.5 rounded-xl bg-surface-container-low ring-1 ring-on-surface/[0.1] font-mono text-[14px] font-bold text-on-surface focus:outline-none focus:ring-primary tabular-nums"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-outline">
+                      Piezas de regalo gratis
+                    </span>
+                    <input
+                      type="number"
+                      min={1}
+                      step={1}
+                      value={globalPromoFreeQty}
+                      onChange={(e) => setGlobalPromoFreeQty(e.target.value)}
+                      className="px-3.5 py-2.5 rounded-xl bg-surface-container-low ring-1 ring-on-surface/[0.1] font-mono text-[14px] font-bold text-emerald-700 focus:outline-none focus:ring-primary tabular-nums"
+                    />
+                  </label>
+                </div>
+              )}
+
+              <div className="pt-2 border-t border-on-surface/[0.07] flex flex-wrap items-center justify-between gap-3">
+                <span className="font-mono text-[11px] text-outline">
+                  {globalPromoEnabled
+                    ? globalPromoMode === 'gift'
+                      ? `Vista previa: Por cada ${globalPromoBuyQty || '?'} piezas surtidas en bolsa → +${globalPromoFreeQty || '?'} de regalo`
+                      : `Vista previa: ${globalPromoTiers
+                          .map(
+                            (t) =>
+                              `${t.minQty || '?'}+ pzas (-${t.discountPercent || '?'}%)`
+                          )
+                          .join(' · ')}`
+                    : 'Actualmente apagada: solo aplican promociones individuales por artículo (si las configuraste).'}
+                </span>
+                <button
+                  type="submit"
+                  disabled={savingGlobalPromo}
+                  className="px-6 py-2.5 rounded-full bg-primary hover:bg-primary-container text-on-primary font-label-md uppercase font-bold shadow-md transition-editorial cursor-pointer disabled:opacity-60"
+                >
+                  {savingGlobalPromo
+                    ? 'Guardando en D1...'
+                    : 'Guardar promoción global'}
+                </button>
+              </div>
+            </form>
           </section>
         ) : (
           <>
@@ -1212,6 +1617,19 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                           <span className="text-[11px] text-on-surface-variant">
                             · {item.category}
                           </span>
+                          {getProductPromoChipLabel(item) && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-800 font-mono text-[10px] font-semibold">
+                              <MaterialIcon
+                                name={
+                                  item.quantityPromo?.mode === 'gift'
+                                    ? 'redeem'
+                                    : 'sell'
+                                }
+                                className="text-[12px]"
+                              />
+                              <span>{getProductPromoChipLabel(item)}</span>
+                            </span>
+                          )}
                         </div>
                         <p className="font-label-lg text-[15px] text-on-surface font-bold truncate mt-0.5">
                           {item.title}
@@ -1676,6 +2094,235 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                         {form.isPopular ? 'Activo' : 'Inactivo'}
                       </span>
                     </button>
+                  </div>
+
+                  {/* Promoción por cantidad individual del artículo */}
+                  <div className="sm:col-span-2 p-4 rounded-2xl bg-surface-container-lowest ring-1 ring-on-surface/[0.09] flex flex-col gap-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <span className="font-mono text-[10px] uppercase tracking-wider text-emerald-700 font-semibold block">
+                          Promoción por cantidad (este artículo)
+                        </span>
+                        <span className="font-body-sm text-outline">
+                          Elige precios escalonados por pieza o pieza(s) de regalo al comprar por volumen.
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-1.5 p-1 rounded-full bg-surface-container-low ring-1 ring-on-surface/[0.07]">
+                      {(
+                        [
+                          { id: 'none', label: 'Sin promo' },
+                          { id: 'tiered', label: 'Escalonado' },
+                          { id: 'gift', label: 'De regalo' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() =>
+                            setForm((prev) => ({
+                              ...prev,
+                              promoMode: opt.id,
+                              promoTiers:
+                                opt.id === 'tiered' &&
+                                prev.promoTiers.length === 0
+                                  ? [
+                                      {
+                                        minQty: '3',
+                                        unitPrice: String(
+                                          Math.max(
+                                            1,
+                                            Math.round(
+                                              (Number(prev.price) || 250) * 0.9
+                                            )
+                                          )
+                                        ),
+                                      },
+                                      {
+                                        minQty: '6',
+                                        unitPrice: String(
+                                          Math.max(
+                                            1,
+                                            Math.round(
+                                              (Number(prev.price) || 250) * 0.8
+                                            )
+                                          )
+                                        ),
+                                      },
+                                    ]
+                                  : prev.promoTiers,
+                            }))
+                          }
+                          className={`py-2 px-2 rounded-full font-mono text-[10.5px] uppercase font-bold transition-colors cursor-pointer ${
+                            form.promoMode === opt.id
+                              ? 'bg-obsidian text-secondary-fixed shadow-xs'
+                              : 'text-on-surface-variant hover:text-on-surface'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {form.promoMode === 'tiered' && (
+                      <div className="flex flex-col gap-2.5">
+                        {form.promoTiers.map((tier, idx) => (
+                          <div
+                            key={idx}
+                            className="flex items-end gap-2 bg-surface-container-low/75 p-2.5 rounded-xl ring-1 ring-on-surface/[0.06]"
+                          >
+                            <label className="flex-1 flex flex-col gap-0.5">
+                              <span className="font-mono text-[9.5px] uppercase text-outline">
+                                Desde (pzas)
+                              </span>
+                              <input
+                                type="number"
+                                min={2}
+                                step={1}
+                                value={tier.minQty}
+                                onChange={(e) =>
+                                  setForm((prev) => ({
+                                    ...prev,
+                                    promoTiers: prev.promoTiers.map((r, i) =>
+                                      i === idx
+                                        ? { ...r, minQty: e.target.value }
+                                        : r
+                                    ),
+                                  }))
+                                }
+                                className="w-full px-3 py-1.5 rounded-lg bg-surface-container-lowest ring-1 ring-on-surface/[0.1] font-mono text-[13px] font-bold focus:outline-none focus:ring-primary tabular-nums"
+                              />
+                            </label>
+                            <label className="flex-1 flex flex-col gap-0.5">
+                              <span className="font-mono text-[9.5px] uppercase text-outline">
+                                Precio c/u (MXN)
+                              </span>
+                              <input
+                                type="number"
+                                min={1}
+                                step={1}
+                                value={tier.unitPrice}
+                                onChange={(e) =>
+                                  setForm((prev) => ({
+                                    ...prev,
+                                    promoTiers: prev.promoTiers.map((r, i) =>
+                                      i === idx
+                                        ? { ...r, unitPrice: e.target.value }
+                                        : r
+                                    ),
+                                  }))
+                                }
+                                className="w-full px-3 py-1.5 rounded-lg bg-surface-container-lowest ring-1 ring-on-surface/[0.1] font-mono text-[13px] font-bold text-emerald-700 focus:outline-none focus:ring-primary tabular-nums"
+                              />
+                            </label>
+                            {form.promoTiers.length > 1 && (
+                              <button
+                                type="button"
+                                aria-label="Quitar escalón"
+                                onClick={() =>
+                                  setForm((prev) => ({
+                                    ...prev,
+                                    promoTiers: prev.promoTiers.filter(
+                                      (_, i) => i !== idx
+                                    ),
+                                  }))
+                                }
+                                className="w-8 h-8 rounded-full bg-surface-container-lowest hover:bg-error-container hover:text-on-error-container flex items-center justify-center text-outline cursor-pointer shrink-0"
+                              >
+                                <MaterialIcon
+                                  name="delete_outline"
+                                  className="text-[16px]"
+                                />
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setForm((prev) => ({
+                              ...prev,
+                              promoTiers: [
+                                ...prev.promoTiers,
+                                {
+                                  minQty: String(
+                                    (Number(
+                                      prev.promoTiers[
+                                        prev.promoTiers.length - 1
+                                      ]?.minQty
+                                    ) || 6) + 6
+                                  ),
+                                  unitPrice: String(
+                                    Math.max(
+                                      1,
+                                      Math.round(
+                                        (Number(
+                                          prev.promoTiers[
+                                            prev.promoTiers.length - 1
+                                          ]?.unitPrice
+                                        ) ||
+                                          Number(prev.price) ||
+                                          250) * 0.9
+                                      )
+                                    )
+                                  ),
+                                },
+                              ],
+                            }))
+                          }
+                          className="self-start px-3.5 py-1.5 rounded-full bg-surface-container-low hover:bg-surface-container-high ring-1 ring-on-surface/[0.08] font-mono text-[10.5px] uppercase font-semibold text-on-surface inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <MaterialIcon name="add" className="text-[14px]" />
+                          <span>Agregar escalón</span>
+                        </button>
+                      </div>
+                    )}
+
+                    {form.promoMode === 'gift' && (
+                      <div className="grid grid-cols-2 gap-3">
+                        <label className="flex flex-col gap-1">
+                          <span className="font-mono text-[9.5px] uppercase text-outline">
+                            Al comprar (pzas)
+                          </span>
+                          <input
+                            type="number"
+                            min={1}
+                            step={1}
+                            value={form.promoBuyQty}
+                            onChange={(e) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                promoBuyQty: e.target.value,
+                              }))
+                            }
+                            className="px-3 py-2 rounded-xl bg-surface-container-low ring-1 ring-on-surface/[0.1] font-mono text-[13.5px] font-bold focus:outline-none focus:ring-primary tabular-nums"
+                          />
+                        </label>
+                        <label className="flex flex-col gap-1">
+                          <span className="font-mono text-[9.5px] uppercase text-outline">
+                            Lleva de regalo (pzas)
+                          </span>
+                          <input
+                            type="number"
+                            min={1}
+                            step={1}
+                            value={form.promoFreeQty}
+                            onChange={(e) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                promoFreeQty: e.target.value,
+                              }))
+                            }
+                            className="px-3 py-2 rounded-xl bg-surface-container-low ring-1 ring-on-surface/[0.1] font-mono text-[13.5px] font-bold text-emerald-700 focus:outline-none focus:ring-primary tabular-nums"
+                          />
+                        </label>
+                        <p className="col-span-2 font-mono text-[11px] text-emerald-700">
+                          Regla: Compra {form.promoBuyQty || '?'}, lleva +
+                          {form.promoFreeQty || '?'} DE REGALO (tallas combinables).
+                        </p>
+                      </div>
+                    )}
                   </div>
 
                   <div className="sm:col-span-2">

@@ -7,7 +7,7 @@ import {
   StorefrontStats,
   Universe,
 } from '../types/duality';
-import { formatMXN } from '../utils/commerce';
+import { formatMXN, getProductPromoChipLabel } from '../utils/commerce';
 import { buildOwnerWhatsAppLink } from '../utils/vaultAccess';
 import { MaterialIcon } from './MaterialIcon';
 import { PopularBadge } from './PopularBadge';
@@ -735,6 +735,19 @@ export const HomeDualHub: React.FC<HomeDualHubProps> = ({
                         </span>
                       )}
                     </div>
+                    {getProductPromoChipLabel(item) && (
+                      <div className="mb-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-800 font-mono text-[10.5px] font-semibold">
+                        <MaterialIcon
+                          name={
+                            item.quantityPromo?.mode === 'gift'
+                              ? 'redeem'
+                              : 'sell'
+                          }
+                          className="text-[13px] shrink-0"
+                        />
+                        <span>{getProductPromoChipLabel(item)}</span>
+                      </div>
+                    )}
                   </div>
 
                   <div className="pt-2">
@@ -1182,6 +1195,21 @@ export const HomeDualHub: React.FC<HomeDualHubProps> = ({
                             ? formatMXN(item.originalPrice)
                             : 'Certificado Oficial'}
                         </span>
+                        {getProductPromoChipLabel(item) && (
+                          <span className="mt-1 inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-emerald-700 leading-tight max-w-full">
+                            <MaterialIcon
+                              name={
+                                item.quantityPromo?.mode === 'gift'
+                                  ? 'redeem'
+                                  : 'sell'
+                              }
+                              className="text-[12px] shrink-0"
+                            />
+                            <span className="truncate">
+                              {getProductPromoChipLabel(item)}
+                            </span>
+                          </span>
+                        )}
                       </div>
 
                       {isVault ? (

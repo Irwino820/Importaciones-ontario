@@ -553,8 +553,13 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleAddToCart = (product: Product, variant?: string) => {
+  const handleAddToCart = (
+    product: Product,
+    variant?: string,
+    quantity = 1
+  ) => {
     if (product.universe === 'vault' && !hasVaultAccess) return;
+    const qtyToAdd = Math.max(1, Math.floor(quantity));
     const chosenVariant = variant ?? product.variants?.[0];
     setCart((prev) => {
       const idx = prev.findIndex(
@@ -562,15 +567,24 @@ export default function App() {
       );
       if (idx >= 0) {
         const next = [...prev];
-        next[idx] = { ...next[idx], quantity: next[idx].quantity + 1 };
+        next[idx] = { ...next[idx], quantity: next[idx].quantity + qtyToAdd };
         return next;
       }
       return [
         ...prev,
-        { productId: product.id, quantity: 1, selectedVariant: chosenVariant },
+        {
+          productId: product.id,
+          quantity: qtyToAdd,
+          selectedVariant: chosenVariant,
+        },
       ];
     });
-    showToast(`Añadido a tu bolsa: ${product.title}`, true);
+    showToast(
+      qtyToAdd > 1
+        ? `Añadidas ${qtyToAdd} piezas a tu bolsa: ${product.title}`
+        : `Añadido a tu bolsa: ${product.title}`,
+      true
+    );
   };
 
   const handleAddComboToCart = (comboProducts: Product[]) => {
@@ -706,8 +720,14 @@ export default function App() {
   );
 
   const cartSummary = useMemo(
-    () => calculateCartTotals(visibleCart, catalogProducts, appliedCoupon),
-    [visibleCart, catalogProducts, appliedCoupon]
+    () =>
+      calculateCartTotals(
+        visibleCart,
+        catalogProducts,
+        appliedCoupon,
+        storeSettings?.globalQuantityPromo
+      ),
+    [visibleCart, catalogProducts, appliedCoupon, storeSettings?.globalQuantityPromo]
   );
 
   const vaultProducts = useMemo(
@@ -845,7 +865,7 @@ export default function App() {
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         cartCount={cartSummary.itemCount}
-        cartSubtotal={cartSummary.subtotal}
+        cartSubtotal={cartSummary.total}
         onOpenBag={() => setBagOpen(true)}
         onOpenVoiceSearch={() => setUtilityModal('voice')}
         onOpenQrScanner={() => setUtilityModal('qr')}

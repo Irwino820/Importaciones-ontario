@@ -12,6 +12,31 @@ export interface VaultPassport {
   notes: string;
 }
 
+export interface PriceTier {
+  minQty: number;
+  unitPrice: number;
+}
+
+export interface QuantityPromo {
+  mode: 'none' | 'tiered' | 'gift';
+  tiers?: PriceTier[];
+  buyQty?: number;
+  freeQty?: number;
+}
+
+export interface GlobalDiscountTier {
+  minQty: number;
+  discountPercent: number;
+}
+
+export interface GlobalQuantityPromo {
+  enabled: boolean;
+  mode: 'tiered' | 'gift';
+  tiers?: GlobalDiscountTier[];
+  buyQty?: number;
+  freeQty?: number;
+}
+
 export interface Product {
   id: string;
   title: string;
@@ -24,6 +49,7 @@ export interface Product {
   discountPercent?: number;
   badgeText?: string;
   isPopular?: boolean;
+  quantityPromo?: QuantityPromo;
   stockTag?: string;
   soldPercent?: number;
   shippingTag?: string;
@@ -71,13 +97,17 @@ export interface OrderRecord {
     image?: string;
     universe: Universe;
     price: number;
+    regularPrice?: number;
     quantity: number;
+    giftQty?: number;
     variant?: string;
   }[];
   subtotal: number;
+  quantityDiscount?: number;
   discount: number;
   shipping: number;
   total: number;
+  globalGiftQty?: number;
   couponCode?: string;
   pdfFilename: string;
 }
@@ -107,6 +137,7 @@ export interface StoreSettings {
   minWholesalePairs: number;
   minLuxuryPieces: number;
   flashSaleEndsAt: string;
+  globalQuantityPromo?: GlobalQuantityPromo | null;
 }
 
 export interface StorefrontStats {

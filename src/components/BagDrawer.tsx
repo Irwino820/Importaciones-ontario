@@ -85,10 +85,19 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
           selectedVariant,
         })),
         products,
-        appliedCoupon
+        appliedCoupon,
+        settings.globalQuantityPromo
       ),
-    [detailedItems, products, appliedCoupon]
+    [detailedItems, products, appliedCoupon, settings.globalQuantityPromo]
   );
+
+  const qtyByProductId = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of detailedItems) {
+      map.set(item.productId, (map.get(item.productId) ?? 0) + item.quantity);
+    }
+    return map;
+  }, [detailedItems]);
 
   const handleClose = () => {
     if (step === 'pdf-ready') {
@@ -152,29 +161,52 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
       year: 'numeric',
     });
 
+    const reportedOrderGift = new Set<string>();
     const newOrder: OrderRecord = {
       id: orderId,
       date: nowFormatted,
       customerName: customerName.trim(),
       shippingAddress: shippingAddress.trim(),
-      items: detailedItems.map((i) => ({
-        productId: i.product.id,
-        sku:
-          i.product.passport?.serial ??
-          extractOrderItemSku({
-            productId: i.product.id,
-            title: i.product.title,
-          }),
-        title: i.product.title,
-        brand: i.product.brand,
-        description: i.product.description,
-        image: i.product.image,
-        universe: i.product.universe,
-        price: i.product.price,
-        quantity: i.quantity,
-        variant: i.selectedVariant,
-      })),
+      items: detailedItems.map((i) => {
+        const benefit = totals.productBenefits[i.product.id];
+        const effectivePrice = benefit?.effectiveUnitPrice ?? i.product.price;
+        let lineGiftQty: number | undefined;
+        if (
+          benefit &&
+          benefit.giftQty > 0 &&
+          !reportedOrderGift.has(i.product.id)
+        ) {
+          reportedOrderGift.add(i.product.id);
+          lineGiftQty = benefit.giftQty;
+        }
+        return {
+          productId: i.product.id,
+          sku:
+            i.product.passport?.serial ??
+            extractOrderItemSku({
+              productId: i.product.id,
+              title: i.product.title,
+            }),
+          title: i.product.title,
+          brand: i.product.brand,
+          description: i.product.description,
+          image: i.product.image,
+          universe: i.product.universe,
+          price: effectivePrice,
+          regularPrice:
+            benefit?.activeTier && effectivePrice < i.product.price
+              ? i.product.price
+              : undefined,
+          giftQty: lineGiftQty,
+          quantity: i.quantity,
+          variant: i.selectedVariant,
+        };
+      }),
       subtotal: totals.subtotal,
+      quantityDiscount:
+        totals.quantityDiscount > 0 ? totals.quantityDiscount : undefined,
+      globalGiftQty:
+        totals.globalGiftCount > 0 ? totals.globalGiftCount : undefined,
       discount: totals.discount,
       shipping: totals.shipping,
       total: totals.total,
@@ -304,12 +336,36 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                         <span className="text-on-surface font-medium">
                           {line.quantity} × {line.title}
                           {line.variant ? ` (${line.variant})` : ''}
+                          {line.giftQty ? (
+                            <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 font-mono text-[10px] font-bold">
+                              +{line.giftQty} regalo
+                            </span>
+                          ) : null}
                         </span>
                         <span className="font-mono font-semibold tabular-nums shrink-0">
                           {formatMXN(line.price * line.quantity)}
                         </span>
                       </div>
                     ))}
+
+                    {(lastOrder.quantityDiscount ?? 0) > 0 && (
+                      <div className="flex justify-between text-body-sm text-emerald-700 font-medium tabular-nums">
+                        <span>Descuento por volumen</span>
+                        <span className="font-mono">
+                          -{formatMXN(lastOrder.quantityDiscount ?? 0)}
+                        </span>
+                      </div>
+                    )}
+
+                    {(lastOrder.globalGiftQty ?? 0) > 0 && (
+                      <div className="flex justify-between text-body-sm text-emerald-700 font-medium tabular-nums">
+                        <span>Regalo surtido por volumen</span>
+                        <span className="font-mono font-bold">
+                          +{lastOrder.globalGiftQty} pza
+                          {lastOrder.globalGiftQty === 1 ? '' : 's'} gratis
+                        </span>
+                      </div>
+                    )}
 
                     {lastOrder.discount > 0 && (
                       <div className="flex justify-between text-body-sm text-primary tabular-nums">
@@ -387,115 +443,276 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                 </div>
               ) : (
                 <div className="flex flex-col gap-4">
-                  {/* Artículos en la bolsa */}
-                  {detailedItems.map((item) => {
-                    const isVault = item.product.universe === 'vault';
-                    return (
-                      <div
-                        key={`${item.productId}-${item.selectedVariant ?? 'default'}`}
-                        className="bg-surface-container-lowest ring-1 ring-on-surface/[0.07] rounded-2xl p-3.5 flex gap-3.5 items-center"
-                      >
-                        <div className="w-20 h-20 rounded-xl overflow-hidden bg-surface-container shrink-0">
-                          <SafeImage
-                            src={item.product.image}
-                            alt={item.product.imageAlt}
-                            fallbackIcon={item.product.fallbackIcon}
-                            darkFallback={isVault}
-                          />
-                        </div>
+                  {/* Banner de Promoción Global por Cantidad (Piezas Surtidas) */}
+                  {settings.globalQuantityPromo?.enabled && (
+                    <div
+                      className={`p-3.5 rounded-2xl ring-1 flex items-start gap-2.5 ${
+                        totals.activeGlobalTier || totals.globalGiftCount > 0
+                          ? 'bg-emerald-500/[0.09] ring-emerald-600/25 text-emerald-900'
+                          : 'bg-secondary-fixed/25 ring-tertiary/20 text-on-surface'
+                      }`}
+                    >
+                      <MaterialIcon
+                        name={
+                          settings.globalQuantityPromo.mode === 'gift'
+                            ? 'redeem'
+                            : 'sell'
+                        }
+                        className={`text-[19px] shrink-0 mt-0.5 ${
+                          totals.activeGlobalTier || totals.globalGiftCount > 0
+                            ? 'text-emerald-700'
+                            : 'text-primary'
+                        }`}
+                      />
+                      <div className="text-[12.5px] leading-snug">
+                        {settings.globalQuantityPromo.mode === 'tiered' ? (
+                          <>
+                            {totals.activeGlobalTier ? (
+                              <p className="font-semibold">
+                                ¡Mayoreo surtido activo! -{totals.activeGlobalTier.discountPercent}% en tu bolsa ({totals.itemCount} pzas)
+                              </p>
+                            ) : (
+                              <p className="font-semibold">
+                                Promoción por volumen en piezas surtidas
+                              </p>
+                            )}
+                            {totals.nextGlobalTier && (
+                              <p className="opacity-85 mt-0.5">
+                                Agrega{' '}
+                                <strong className="font-mono">
+                                  {totals.nextGlobalTier.minQty - totals.itemCount}
+                                </strong>{' '}
+                                pieza
+                                {totals.nextGlobalTier.minQty - totals.itemCount === 1
+                                  ? ''
+                                  : 's'}{' '}
+                                más para desbloquear{' '}
+                                <strong className="font-mono">
+                                  -{totals.nextGlobalTier.discountPercent}%
+                                </strong>
+                                .
+                              </p>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            {totals.globalGiftCount > 0 ? (
+                              <p className="font-semibold">
+                                ¡Ganaste +{totals.globalGiftCount} pieza
+                                {totals.globalGiftCount === 1 ? '' : 's'} surtida
+                                {totals.globalGiftCount === 1 ? '' : 's'} DE REGALO!
+                              </p>
+                            ) : (
+                              <p className="font-semibold">
+                                Pieza de regalo por compra surtida
+                              </p>
+                            )}
+                            {totals.remainingForGlobalGift &&
+                              settings.globalQuantityPromo.freeQty && (
+                                <p className="opacity-85 mt-0.5">
+                                  Agrega{' '}
+                                  <strong className="font-mono">
+                                    {totals.remainingForGlobalGift}
+                                  </strong>{' '}
+                                  pieza
+                                  {totals.remainingForGlobalGift === 1 ? '' : 's'}{' '}
+                                  más para llevarte{' '}
+                                  <strong className="font-mono">
+                                    +{settings.globalQuantityPromo.freeQty} de regalo
+                                  </strong>
+                                  .
+                                </p>
+                              )}
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  )}
 
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between gap-2">
-                            <span
-                              className={`font-mono text-[10px] uppercase font-semibold ${
-                                isVault ? 'text-tertiary' : 'text-primary'
-                              }`}
-                            >
-                              {isVault
-                                ? item.product.brand
-                                : item.product.category}
-                            </span>
-                            <button
-                              type="button"
-                              aria-label={`Eliminar ${item.product.title}`}
-                              onClick={() =>
-                                onRemoveItem(
-                                  item.productId,
-                                  item.selectedVariant
-                                )
-                              }
-                              className="text-outline hover:text-error cursor-pointer transition-colors"
-                            >
-                              <MaterialIcon
-                                name="delete_outline"
-                                className="text-[18px]"
-                              />
-                            </button>
+                  {/* Artículos en la bolsa */}
+                  {(() => {
+                    const shownProductBadge = new Set<string>();
+                    return detailedItems.map((item) => {
+                      const isVault = item.product.universe === 'vault';
+                      const benefit = totals.productBenefits[item.productId];
+                      const effectiveUnit =
+                        benefit?.effectiveUnitPrice ?? item.product.price;
+                      const hasTierActive = Boolean(
+                        benefit?.activeTier && effectiveUnit < item.product.price
+                      );
+                      const totalProdQty =
+                        qtyByProductId.get(item.productId) ?? item.quantity;
+                      const isFirstLineForProduct = !shownProductBadge.has(
+                        item.productId
+                      );
+                      shownProductBadge.add(item.productId);
+
+                      return (
+                        <div
+                          key={`${item.productId}-${item.selectedVariant ?? 'default'}`}
+                          className="bg-surface-container-lowest ring-1 ring-on-surface/[0.07] rounded-2xl p-3.5 flex gap-3.5 items-center"
+                        >
+                          <div className="w-20 h-20 rounded-xl overflow-hidden bg-surface-container shrink-0">
+                            <SafeImage
+                              src={item.product.image}
+                              alt={item.product.imageAlt}
+                              fallbackIcon={item.product.fallbackIcon}
+                              darkFallback={isVault}
+                            />
                           </div>
 
-                          <p className="font-label-lg font-bold text-on-surface truncate">
-                            {item.product.title}
-                          </p>
-
-                          {item.selectedVariant && (
-                            <p className="font-body-sm text-outline truncate">
-                              {item.selectedVariant}
-                            </p>
-                          )}
-
-                          <div className="flex items-center justify-between mt-2">
-                            <span
-                              className={`font-mono text-[14px] font-bold tabular-nums ${
-                                isVault ? 'text-tertiary' : 'text-primary'
-                              }`}
-                            >
-                              {formatMXN(item.product.price * item.quantity)}
-                            </span>
-
-                            <div className="inline-flex items-center gap-1 bg-surface-container-low rounded-full p-0.5 ring-1 ring-on-surface/[0.07]">
-                              <button
-                                type="button"
-                                aria-label={`Disminuir cantidad de ${item.product.title}`}
-                                onClick={() =>
-                                  onUpdateQty(
-                                    item.productId,
-                                    item.selectedVariant,
-                                    -1
-                                  )
-                                }
-                                className="w-7 h-7 rounded-full hover:bg-surface-container-lowest flex items-center justify-center text-on-surface cursor-pointer transition-colors"
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className={`font-mono text-[10px] uppercase font-semibold ${
+                                  isVault ? 'text-tertiary' : 'text-primary'
+                                }`}
                               >
-                                <MaterialIcon
-                                  name="remove"
-                                  className="text-[16px]"
-                                />
-                              </button>
-                              <span className="w-6 text-center font-mono text-[12px] font-semibold tabular-nums">
-                                {item.quantity}
+                                {isVault
+                                  ? item.product.brand
+                                  : item.product.category}
                               </span>
                               <button
                                 type="button"
-                                aria-label={`Aumentar cantidad de ${item.product.title}`}
+                                aria-label={`Eliminar ${item.product.title}`}
                                 onClick={() =>
-                                  onUpdateQty(
+                                  onRemoveItem(
                                     item.productId,
-                                    item.selectedVariant,
-                                    1
+                                    item.selectedVariant
                                   )
                                 }
-                                className="w-7 h-7 rounded-full hover:bg-surface-container-lowest flex items-center justify-center text-on-surface cursor-pointer transition-colors"
+                                className="text-outline hover:text-error cursor-pointer transition-colors"
                               >
                                 <MaterialIcon
-                                  name="add"
-                                  className="text-[16px]"
+                                  name="delete_outline"
+                                  className="text-[18px]"
                                 />
                               </button>
                             </div>
+
+                            <p className="font-label-lg font-bold text-on-surface truncate">
+                              {item.product.title}
+                            </p>
+
+                            {item.selectedVariant && (
+                              <p className="font-body-sm text-outline truncate">
+                                {item.selectedVariant}
+                              </p>
+                            )}
+
+                            {/* Beneficio por cantidad de este artículo */}
+                            {isFirstLineForProduct && benefit && (
+                              <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                {hasTierActive && benefit.activeTier && (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 font-mono text-[10px] font-bold">
+                                    <MaterialIcon
+                                      name="sell"
+                                      className="text-[12px]"
+                                    />
+                                    <span>
+                                      {formatMXN(effectiveUnit)} c/u (
+                                      {benefit.activeTier.minQty}+)
+                                    </span>
+                                  </span>
+                                )}
+                                {!hasTierActive && benefit.nextTier && (
+                                  <span className="font-mono text-[10px] text-primary">
+                                    +{benefit.nextTier.minQty - totalProdQty} pza
+                                    {benefit.nextTier.minQty - totalProdQty === 1
+                                      ? ''
+                                      : 's'}{' '}
+                                    → {formatMXN(benefit.nextTier.unitPrice)} c/u
+                                  </span>
+                                )}
+                                {benefit.giftQty > 0 && (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 font-mono text-[10px] font-bold">
+                                    <MaterialIcon
+                                      name="redeem"
+                                      className="text-[12px]"
+                                    />
+                                    <span>
+                                      +{benefit.giftQty} DE REGALO
+                                    </span>
+                                  </span>
+                                )}
+                                {benefit.giftQty === 0 &&
+                                  benefit.buyQty &&
+                                  benefit.freeQty &&
+                                  benefit.remainingForNextGift && (
+                                    <span className="font-mono text-[10px] text-primary">
+                                      +{benefit.remainingForNextGift} pza
+                                      {benefit.remainingForNextGift === 1
+                                        ? ''
+                                        : 's'}{' '}
+                                      → +{benefit.freeQty} gratis
+                                    </span>
+                                  )}
+                              </div>
+                            )}
+
+                            <div className="flex items-center justify-between mt-2">
+                              <div className="flex items-baseline gap-1.5 tabular-nums">
+                                <span
+                                  className={`font-mono text-[14px] font-bold ${
+                                    isVault ? 'text-tertiary' : 'text-primary'
+                                  }`}
+                                >
+                                  {formatMXN(effectiveUnit * item.quantity)}
+                                </span>
+                                {hasTierActive && (
+                                  <span className="font-mono text-[11px] text-outline line-through">
+                                    {formatMXN(
+                                      item.product.price * item.quantity
+                                    )}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="inline-flex items-center gap-1 bg-surface-container-low rounded-full p-0.5 ring-1 ring-on-surface/[0.07]">
+                                <button
+                                  type="button"
+                                  aria-label={`Disminuir cantidad de ${item.product.title}`}
+                                  onClick={() =>
+                                    onUpdateQty(
+                                      item.productId,
+                                      item.selectedVariant,
+                                      -1
+                                    )
+                                  }
+                                  className="w-7 h-7 rounded-full hover:bg-surface-container-lowest flex items-center justify-center text-on-surface cursor-pointer transition-colors"
+                                >
+                                  <MaterialIcon
+                                    name="remove"
+                                    className="text-[16px]"
+                                  />
+                                </button>
+                                <span className="w-6 text-center font-mono text-[12px] font-semibold tabular-nums">
+                                  {item.quantity}
+                                </span>
+                                <button
+                                  type="button"
+                                  aria-label={`Aumentar cantidad de ${item.product.title}`}
+                                  onClick={() =>
+                                    onUpdateQty(
+                                      item.productId,
+                                      item.selectedVariant,
+                                      1
+                                    )
+                                  }
+                                  className="w-7 h-7 rounded-full hover:bg-surface-container-lowest flex items-center justify-center text-on-surface cursor-pointer transition-colors"
+                                >
+                                  <MaterialIcon
+                                    name="add"
+                                    className="text-[16px]"
+                                  />
+                                </button>
+                              </div>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    });
+                  })()}
 
                   {/* Cupón de Descuento */}
                   {availableCoupons.length > 0 && (
@@ -667,6 +884,35 @@ export const BagDrawer: React.FC<BagDrawerProps> = ({
                   <span>Subtotal</span>
                   <span className="font-mono">{formatMXN(totals.subtotal)}</span>
                 </div>
+                {totals.tierSavings > 0 && (
+                  <div className="flex justify-between font-body-sm text-emerald-700 font-semibold tabular-nums">
+                    <span>Ahorro precio escalonado</span>
+                    <span className="font-mono">
+                      -{formatMXN(totals.tierSavings)}
+                    </span>
+                  </div>
+                )}
+                {totals.quantityDiscount > 0 && (
+                  <div className="flex justify-between font-body-sm text-emerald-700 font-semibold tabular-nums">
+                    <span>
+                      Descuento por volumen
+                      {totals.activeGlobalTier
+                        ? ` (-${totals.activeGlobalTier.discountPercent}%)`
+                        : ''}
+                    </span>
+                    <span className="font-mono">
+                      -{formatMXN(totals.quantityDiscount)}
+                    </span>
+                  </div>
+                )}
+                {totals.totalGiftCount > 0 && (
+                  <div className="flex justify-between font-body-sm text-emerald-700 font-semibold tabular-nums">
+                    <span>Piezas de regalo incluidas</span>
+                    <span className="font-mono">
+                      +{totals.totalGiftCount} gratis
+                    </span>
+                  </div>
+                )}
                 {totals.discount > 0 && (
                   <div className="flex justify-between font-body-sm text-primary font-semibold tabular-nums">
                     <span>Descuento ({appliedCoupon?.code})</span>

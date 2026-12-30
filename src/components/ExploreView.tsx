@@ -1,6 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Product, StorefrontStats, Universe } from '../types/duality';
-import { SortOption, filterCatalog, formatMXN } from '../utils/commerce';
+import {
+  SortOption,
+  filterCatalog,
+  formatMXN,
+  getProductPromoChipLabel,
+} from '../utils/commerce';
 import { MaterialIcon } from './MaterialIcon';
 import { PopularBadge } from './PopularBadge';
 import { SafeImage } from './SafeImage';
@@ -325,6 +330,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
           {filteredProducts.map((item) => {
             const isVault = item.universe === 'vault';
             const isFav = favoriteIds.includes(item.id);
+            const promoChip = getProductPromoChipLabel(item);
             return (
               <article
                 key={item.id}
@@ -397,6 +403,19 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                       {item.originalPrice && (
                         <span className="block font-mono text-[11px] text-outline line-through">
                           {formatMXN(item.originalPrice)}
+                        </span>
+                      )}
+                      {promoChip && (
+                        <span className="mt-1 inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-emerald-700 leading-tight">
+                          <MaterialIcon
+                            name={
+                              item.quantityPromo?.mode === 'gift'
+                                ? 'redeem'
+                                : 'sell'
+                            }
+                            className="text-[12px] shrink-0"
+                          />
+                          <span className="truncate">{promoChip}</span>
                         </span>
                       )}
                     </div>

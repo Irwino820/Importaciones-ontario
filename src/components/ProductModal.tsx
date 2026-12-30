@@ -11,7 +11,7 @@ interface ProductModalProps {
   product: Product | null;
   settings: StoreSettings;
   onClose: () => void;
-  onAddToCart: (product: Product, variant?: string) => void;
+  onAddToCart: (product: Product, variant?: string, quantity?: number) => void;
   isFavorite: boolean;
   onToggleFavorite: (productId: string) => void;
 }
@@ -181,6 +181,188 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   >
                     {product.description}
                   </p>
+
+                  {/* Precios escalonados o pieza de regalo del producto */}
+                  {product.quantityPromo?.mode === 'tiered' &&
+                    product.quantityPromo.tiers &&
+                    product.quantityPromo.tiers.length > 0 && (
+                      <div
+                        className={`p-3.5 rounded-2xl ring-1 flex flex-col gap-2.5 ${
+                          isVault
+                            ? 'bg-white/[0.06] ring-secondary-fixed/25'
+                            : 'bg-emerald-500/[0.06] ring-emerald-600/20'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`inline-flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-wider font-bold ${
+                              isVault
+                                ? 'text-secondary-fixed'
+                                : 'text-emerald-800'
+                            }`}
+                          >
+                            <MaterialIcon name="sell" className="text-[15px]" />
+                            <span>Precios por cantidad</span>
+                          </span>
+                          <span
+                            className={`font-mono text-[10px] ${
+                              isVault
+                                ? 'text-surface-variant/75'
+                                : 'text-emerald-700/80'
+                            }`}
+                          >
+                            Tallas combinables
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                          {[...product.quantityPromo.tiers]
+                            .sort((a, b) => a.minQty - b.minQty)
+                            .map((tier) => (
+                              <button
+                                key={tier.minQty}
+                                type="button"
+                                onClick={() => {
+                                  onAddToCart(
+                                    product,
+                                    selectedVariant,
+                                    tier.minQty
+                                  );
+                                  onClose();
+                                }}
+                                title={`Agregar ${tier.minQty} piezas a ${formatMXN(tier.unitPrice)} c/u`}
+                                className={`px-3 py-2 rounded-xl text-left transition-colors cursor-pointer ring-1 ${
+                                  isVault
+                                    ? 'bg-white/[0.06] hover:bg-white/[0.12] ring-white/[0.1]'
+                                    : 'bg-surface-container-lowest hover:bg-emerald-500/10 ring-emerald-600/15'
+                                }`}
+                              >
+                                <span
+                                  className={`font-mono text-[10px] uppercase block ${
+                                    isVault
+                                      ? 'text-surface-variant/80'
+                                      : 'text-outline'
+                                  }`}
+                                >
+                                  Desde {tier.minQty} pzas
+                                </span>
+                                <span
+                                  className={`font-mono text-[14px] font-bold block tabular-nums ${
+                                    isVault
+                                      ? 'text-secondary-fixed'
+                                      : 'text-emerald-800'
+                                  }`}
+                                >
+                                  {formatMXN(tier.unitPrice)}
+                                  <span className="text-[10px] font-normal opacity-80">
+                                    {' '}
+                                    c/u
+                                  </span>
+                                </span>
+                              </button>
+                            ))}
+                        </div>
+                      </div>
+                    )}
+
+                  {product.quantityPromo?.mode === 'gift' &&
+                    product.quantityPromo.buyQty &&
+                    product.quantityPromo.freeQty && (
+                      <div
+                        className={`p-3.5 rounded-2xl ring-1 flex items-center justify-between gap-3 ${
+                          isVault
+                            ? 'bg-white/[0.06] ring-secondary-fixed/25'
+                            : 'bg-emerald-500/[0.08] ring-emerald-600/20'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <span
+                            className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+                              isVault
+                                ? 'bg-secondary-fixed/15 text-secondary-fixed'
+                                : 'bg-emerald-600 text-white'
+                            }`}
+                          >
+                            <MaterialIcon
+                              name="redeem"
+                              className="text-[18px]"
+                            />
+                          </span>
+                          <div>
+                            <p
+                              className={`font-label-md font-bold ${
+                                isVault
+                                  ? 'text-secondary-fixed'
+                                  : 'text-emerald-900'
+                              }`}
+                            >
+                              Compra {product.quantityPromo.buyQty} y lleva +
+                              {product.quantityPromo.freeQty} DE REGALO
+                            </p>
+                            <p
+                              className={`text-[11.5px] ${
+                                isVault
+                                  ? 'text-surface-variant/80'
+                                  : 'text-emerald-800/80'
+                              }`}
+                            >
+                              Aplica combinando tallas de este modelo.
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onAddToCart(
+                              product,
+                              selectedVariant,
+                              product.quantityPromo?.buyQty ?? 1
+                            );
+                            onClose();
+                          }}
+                          className={`px-3 py-1.5 rounded-full font-mono text-[10.5px] uppercase font-bold shrink-0 cursor-pointer transition-colors ${
+                            isVault
+                              ? 'bg-secondary-fixed text-on-secondary-fixed hover:bg-secondary-fixed-dim'
+                              : 'bg-emerald-700 hover:bg-emerald-800 text-white'
+                          }`}
+                        >
+                          +{product.quantityPromo.buyQty} pzas
+                        </button>
+                      </div>
+                    )}
+
+                  {/* Banner sutil de promoción global por piezas surtidas */}
+                  {settings.globalQuantityPromo?.enabled && (
+                    <div
+                      className={`px-3.5 py-2.5 rounded-xl ring-1 flex items-center gap-2 text-[12px] ${
+                        isVault
+                          ? 'bg-white/[0.04] ring-white/[0.09] text-surface-variant/85'
+                          : 'bg-surface-container-low ring-on-surface/[0.07] text-on-surface-variant'
+                      }`}
+                    >
+                      <MaterialIcon
+                        name={
+                          settings.globalQuantityPromo.mode === 'gift'
+                            ? 'redeem'
+                            : 'percent'
+                        }
+                        className={`text-[16px] shrink-0 ${
+                          isVault ? 'text-secondary-fixed' : 'text-primary'
+                        }`}
+                      />
+                      <span>
+                        {settings.globalQuantityPromo.mode === 'gift' &&
+                        settings.globalQuantityPromo.buyQty &&
+                        settings.globalQuantityPromo.freeQty
+                          ? `Promo surtida en bolsa: compra ${settings.globalQuantityPromo.buyQty} piezas surtidas y lleva +${settings.globalQuantityPromo.freeQty} de regalo.`
+                          : settings.globalQuantityPromo.tiers?.length
+                          ? `Promo surtida en bolsa: ${[...settings.globalQuantityPromo.tiers]
+                              .sort((a, b) => a.minQty - b.minQty)
+                              .map((t) => `${t.minQty}+ pzas (-${t.discountPercent}%)`)
+                              .join(' · ')}.`
+                          : null}
+                      </span>
+                    </div>
+                  )}
 
                   {/* Variantes */}
                   {product.variants && product.variants.length > 0 && (

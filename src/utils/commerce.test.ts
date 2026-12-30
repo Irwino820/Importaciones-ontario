@@ -139,3 +139,88 @@ test('formatCountdown and buildWhatsAppOrderMessage include MXN prices and PDF n
   assert.ok(msg.includes('PDF'));
   assert.ok(msg.includes('ONT-2026-1001'));
 });
+
+test('calculateCartTotals computes per-product tiered pricing and free gift units across variants', () => {
+  const promoProducts: Product[] = [
+    {
+      ...SAMPLE_PRODUCTS[0],
+      id: 'tier-shoe',
+      price: 250,
+      quantityPromo: {
+        mode: 'tiered',
+        tiers: [
+          { minQty: 3, unitPrice: 230 },
+          { minQty: 6, unitPrice: 200 },
+        ],
+      },
+    },
+    {
+      ...SAMPLE_PRODUCTS[0],
+      id: 'gift-shoe',
+      price: 250,
+      quantityPromo: {
+        mode: 'gift',
+        buyQty: 5,
+        freeQty: 1,
+      },
+    },
+  ];
+
+  // 3 of size 26 + 3 of size 27 = 6 total -> unlocks 6+ tier ($200 c/u)
+  const tieredTotals = calculateCartTotals(
+    [
+      { productId: 'tier-shoe', quantity: 3, selectedVariant: '26 MX' },
+      { productId: 'tier-shoe', quantity: 3, selectedVariant: '27 MX' },
+    ],
+    promoProducts,
+    null
+  );
+  assert.equal(tieredTotals.baseSubtotal, 1500);
+  assert.equal(tieredTotals.subtotal, 1200);
+  assert.equal(tieredTotals.tierSavings, 300);
+  assert.equal(tieredTotals.total, 1200);
+
+  // 6 pairs of gift-shoe (buy 5 get 1 free) -> 1 free gift unit
+  const giftTotals = calculateCartTotals(
+    [{ productId: 'gift-shoe', quantity: 6 }],
+    promoProducts,
+    null
+  );
+  assert.equal(giftTotals.subtotal, 1500);
+  assert.equal(giftTotals.productGiftCount, 1);
+  assert.equal(giftTotals.totalGiftCount, 1);
+});
+
+test('calculateCartTotals applies global mixed-bag tiered discount and global gift units', () => {
+  const tieredGlobal = calculateCartTotals(
+    [{ productId: 'tenis-1', quantity: 6 }],
+    SAMPLE_PRODUCTS,
+    null,
+    {
+      enabled: true,
+      mode: 'tiered',
+      tiers: [
+        { minQty: 6, discountPercent: 10 },
+        { minQty: 12, discountPercent: 15 },
+      ],
+    }
+  );
+  assert.equal(tieredGlobal.subtotal, 4200);
+  assert.equal(tieredGlobal.quantityDiscount, 420);
+  assert.equal(tieredGlobal.total, 3780);
+
+  const giftGlobal = calculateCartTotals(
+    [{ productId: 'tenis-1', quantity: 12 }],
+    SAMPLE_PRODUCTS,
+    null,
+    {
+      enabled: true,
+      mode: 'gift',
+      buyQty: 6,
+      freeQty: 1,
+    }
+  );
+  assert.equal(giftGlobal.globalGiftCount, 2);
+  assert.equal(giftGlobal.totalGiftCount, 2);
+  assert.equal(giftGlobal.total, 8400);
+});

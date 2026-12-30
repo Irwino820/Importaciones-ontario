@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Product, StoreSettings, StorefrontStats } from '../types/duality';
-import { formatMXN } from '../utils/commerce';
+import { formatMXN, getProductPromoChipLabel } from '../utils/commerce';
 import {
   buildOwnerInviteStoreUrl,
   buildOwnerWhatsAppLink,
@@ -286,10 +286,25 @@ export const BoutiqueView: React.FC<BoutiqueViewProps> = ({
 
                   <div className="mt-5 pt-4 border-t border-white/[0.1] flex flex-col gap-3">
                     <div className="flex items-center justify-between gap-3">
-                      <div className="tabular-nums">
+                      <div className="tabular-nums min-w-0">
                         <span className="font-mono text-[20px] font-bold text-secondary-fixed block">
                           {formatMXN(item.price)}
                         </span>
+                        {getProductPromoChipLabel(item) && (
+                          <span className="mt-0.5 inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-emerald-300 leading-tight">
+                            <MaterialIcon
+                              name={
+                                item.quantityPromo?.mode === 'gift'
+                                  ? 'redeem'
+                                  : 'sell'
+                              }
+                              className="text-[12px] shrink-0"
+                            />
+                            <span className="truncate">
+                              {getProductPromoChipLabel(item)}
+                            </span>
+                          </span>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-2">

@@ -34,6 +34,7 @@ interface ProductRow {
   discount_percent: number | null;
   badge_text: string;
   is_popular?: number;
+  quantity_promo?: string | null;
   stock_tag: string;
   sold_percent: number | null;
   shipping_tag: string;
@@ -64,6 +65,12 @@ interface ProductInput {
   discountPercent?: number | null;
   badgeText?: string;
   isPopular?: boolean;
+  quantityPromo?: {
+    mode?: 'none' | 'tiered' | 'gift';
+    tiers?: { minQty: number; unitPrice: number }[];
+    buyQty?: number;
+    freeQty?: number;
+  } | null;
   stockTag?: string;
   soldPercent?: number | null;
   shippingTag?: string;
@@ -187,6 +194,139 @@ function buildProductId(title: string): string {
   return base ? `${base}-${suffix}` : `ont-${suffix}`;
 }
 
+function sanitizeQuantityPromo(raw: unknown) {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as {
+    mode?: string;
+    tiers?: unknown[];
+    buyQty?: unknown;
+    freeQty?: unknown;
+  };
+  if (obj.mode === 'tiered') {
+    const tiers = Array.isArray(obj.tiers)
+      ? obj.tiers
+          .map((t) => {
+            const item = t as { minQty?: unknown; unitPrice?: unknown };
+            const minQty = Math.round(Number(item?.minQty));
+            const unitPrice = Number(item?.unitPrice);
+            if (
+              !Number.isFinite(minQty) ||
+              minQty < 2 ||
+              !Number.isFinite(unitPrice) ||
+              unitPrice <= 0
+            ) {
+              return null;
+            }
+            return { minQty, unitPrice: Math.round(unitPrice * 100) / 100 };
+          })
+          .filter((t): t is { minQty: number; unitPrice: number } => t !== null)
+      : [];
+    // Deduplicate by minQty keeping the last/lowest and sort ascending
+    const map = new Map<number, number>();
+    for (const t of tiers) map.set(t.minQty, t.unitPrice);
+    const cleaned = Array.from(map.entries())
+      .map(([minQty, unitPrice]) => ({ minQty, unitPrice }))
+      .sort((a, b) => a.minQty - b.minQty);
+    if (cleaned.length === 0) return null;
+    return { mode: 'tiered' as const, tiers: cleaned };
+  }
+  if (obj.mode === 'gift') {
+    const buyQty = Math.round(Number(obj.buyQty));
+    const freeQty = Math.round(Number(obj.freeQty));
+    if (
+      !Number.isFinite(buyQty) ||
+      buyQty < 1 ||
+      !Number.isFinite(freeQty) ||
+      freeQty < 1
+    ) {
+      return null;
+    }
+    return {
+      mode: 'gift' as const,
+      buyQty: Math.min(500, buyQty),
+      freeQty: Math.min(100, freeQty),
+    };
+  }
+  return null;
+}
+
+function sanitizeGlobalQuantityPromo(raw: unknown) {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as {
+    enabled?: unknown;
+    mode?: string;
+    tiers?: unknown[];
+    buyQty?: unknown;
+    freeQty?: unknown;
+  };
+  const enabled = obj.enabled === true;
+  const mode: 'tiered' | 'gift' = obj.mode === 'gift' ? 'gift' : 'tiered';
+
+  const tiers = Array.isArray(obj.tiers)
+    ? obj.tiers
+        .map((t) => {
+          const item = t as { minQty?: unknown; discountPercent?: unknown };
+          const minQty = Math.round(Number(item?.minQty));
+          const discountPercent = Number(item?.discountPercent);
+          if (
+            !Number.isFinite(minQty) ||
+            minQty < 2 ||
+            !Number.isFinite(discountPercent) ||
+            discountPercent <= 0 ||
+            discountPercent > 90
+          ) {
+            return null;
+          }
+          return {
+            minQty,
+            discountPercent: Math.round(discountPercent * 10) / 10,
+          };
+        })
+        .filter(
+          (t): t is { minQty: number; discountPercent: number } => t !== null
+        )
+    : [];
+  const tierMap = new Map<number, number>();
+  for (const t of tiers) tierMap.set(t.minQty, t.discountPercent);
+  const cleanedTiers = Array.from(tierMap.entries())
+    .map(([minQty, discountPercent]) => ({ minQty, discountPercent }))
+    .sort((a, b) => a.minQty - b.minQty);
+
+  const buyQtyRaw = Math.round(Number(obj.buyQty));
+  const freeQtyRaw = Math.round(Number(obj.freeQty));
+  const buyQty =
+    Number.isFinite(buyQtyRaw) && buyQtyRaw >= 1
+      ? Math.min(500, buyQtyRaw)
+      : 6;
+  const freeQty =
+    Number.isFinite(freeQtyRaw) && freeQtyRaw >= 1
+      ? Math.min(100, freeQtyRaw)
+      : 1;
+
+  return {
+    enabled,
+    mode,
+    tiers:
+      cleanedTiers.length > 0
+        ? cleanedTiers
+        : [
+            { minQty: 6, discountPercent: 5 },
+            { minQty: 12, discountPercent: 10 },
+          ],
+    buyQty,
+    freeQty,
+  };
+}
+
+function parseJsonSafe<T>(raw?: string | null): T | null {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
 function mapProductRow(row: ProductRow) {
   let variants: string[] = [];
   let placement: string[] = [];
@@ -215,6 +355,10 @@ function mapProductRow(row: ProductRow) {
     }
   }
 
+  const quantityPromo = sanitizeQuantityPromo(
+    parseJsonSafe(row.quantity_promo)
+  );
+
   return {
     id: row.id,
     title: row.title,
@@ -227,6 +371,7 @@ function mapProductRow(row: ProductRow) {
     ...(row.discount_percent != null ? { discountPercent: Number(row.discount_percent) } : {}),
     ...(row.badge_text ? { badgeText: row.badge_text } : {}),
     isPopular: row.is_popular === 1,
+    ...(quantityPromo ? { quantityPromo } : {}),
     ...(row.stock_tag ? { stockTag: row.stock_tag } : {}),
     ...(row.sold_percent != null ? { soldPercent: Number(row.sold_percent) } : {}),
     ...(row.shipping_tag ? { shippingTag: row.shipping_tag } : {}),
@@ -274,6 +419,7 @@ async function ensureSchemaAndSingleOwner(env: Env): Promise<void> {
         discount_percent INTEGER CHECK (discount_percent IS NULL OR (discount_percent >= 0 AND discount_percent <= 99)),
         badge_text TEXT NOT NULL DEFAULT '',
         is_popular INTEGER NOT NULL DEFAULT 0 CHECK (is_popular IN (0, 1)),
+        quantity_promo TEXT,
         stock_tag TEXT NOT NULL DEFAULT '',
         sold_percent INTEGER CHECK (sold_percent IS NULL OR (sold_percent >= 0 AND sold_percent <= 100)),
         shipping_tag TEXT NOT NULL DEFAULT '',
@@ -307,6 +453,7 @@ async function ensureSchemaAndSingleOwner(env: Env): Promise<void> {
         min_wholesale_pairs INTEGER NOT NULL DEFAULT 12 CHECK (min_wholesale_pairs >= 1),
         min_luxury_pieces INTEGER NOT NULL DEFAULT 2 CHECK (min_luxury_pieces >= 1),
         flash_sale_ends_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+12 hours')),
+        global_quantity_promo TEXT,
         updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
       )`
     ),
@@ -330,12 +477,25 @@ async function ensureSchemaAndSingleOwner(env: Env): Promise<void> {
     ),
   ]);
 
-  // Idempotently ensure is_popular column exists on older D1 databases
-  const cols = await env.DB.prepare(`PRAGMA table_info(products)`).all<{ name: string }>();
-  const hasPopularCol = (cols.results ?? []).some((c) => c.name === 'is_popular');
-  if (!hasPopularCol) {
+  // Idempotently ensure newer columns exist on older D1 databases
+  const [prodCols, settingsCols] = await Promise.all([
+    env.DB.prepare(`PRAGMA table_info(products)`).all<{ name: string }>(),
+    env.DB.prepare(`PRAGMA table_info(store_settings)`).all<{ name: string }>(),
+  ]);
+  const prodColNames = new Set((prodCols.results ?? []).map((c) => c.name));
+  const settingsColNames = new Set((settingsCols.results ?? []).map((c) => c.name));
+
+  if (!prodColNames.has('is_popular')) {
     await env.DB.prepare(
       `ALTER TABLE products ADD COLUMN is_popular INTEGER NOT NULL DEFAULT 0 CHECK (is_popular IN (0, 1))`
+    ).run();
+  }
+  if (!prodColNames.has('quantity_promo')) {
+    await env.DB.prepare(`ALTER TABLE products ADD COLUMN quantity_promo TEXT`).run();
+  }
+  if (!settingsColNames.has('global_quantity_promo')) {
+    await env.DB.prepare(
+      `ALTER TABLE store_settings ADD COLUMN global_quantity_promo TEXT`
     ).run();
   }
 
@@ -484,6 +644,7 @@ function normalizeProductInput(
       discountPercent: computeDiscountPercent(price, originalPrice),
       badgeText: (input.badgeText ?? '').trim(),
       isPopular: input.isPopular === true ? 1 : 0,
+      quantityPromo: sanitizeQuantityPromo(input.quantityPromo),
       stockTag: (input.stockTag ?? '').trim(),
       soldPercent:
         input.soldPercent != null && Number.isFinite(Number(input.soldPercent))
@@ -531,7 +692,8 @@ async function buildStorefrontPayload(
     authenticateOwner(request, env),
     env.DB.prepare(
       `SELECT whatsapp_number, whatsapp_display, whatsapp_e164,
-              min_wholesale_pairs, min_luxury_pieces, flash_sale_ends_at
+              min_wholesale_pairs, min_luxury_pieces, flash_sale_ends_at,
+              global_quantity_promo
        FROM store_settings WHERE id = 1 LIMIT 1`
     ).first<{
       whatsapp_number: string;
@@ -540,6 +702,7 @@ async function buildStorefrontPayload(
       min_wholesale_pairs: number;
       min_luxury_pieces: number;
       flash_sale_ends_at: string;
+      global_quantity_promo?: string | null;
     }>(),
   ]);
 
@@ -629,6 +792,10 @@ async function buildStorefrontPayload(
     );
   }
 
+  const globalQuantityPromo = sanitizeGlobalQuantityPromo(
+    parseJsonSafe(settingsRow?.global_quantity_promo)
+  );
+
   const settings = {
     whatsappNumber: settingsRow?.whatsapp_number ?? OWNER_WHATSAPP_NUMBER,
     whatsappDisplay: settingsRow?.whatsapp_display ?? '465 115 1163',
@@ -638,6 +805,7 @@ async function buildStorefrontPayload(
     flashSaleEndsAt:
       settingsRow?.flash_sale_ends_at ??
       new Date(Date.now() + 12 * 3600 * 1000).toISOString(),
+    globalQuantityPromo,
   };
 
   const coupons = (couponsRes.results ?? []).map((c) => ({
@@ -806,7 +974,8 @@ async function handleApiRequest(
       const [settingsRow, couponsRes] = await Promise.all([
         env.DB.prepare(
           `SELECT whatsapp_number, whatsapp_display, whatsapp_e164,
-                  min_wholesale_pairs, min_luxury_pieces, flash_sale_ends_at
+                  min_wholesale_pairs, min_luxury_pieces, flash_sale_ends_at,
+                  global_quantity_promo
            FROM store_settings WHERE id = 1 LIMIT 1`
         ).first<{
           whatsapp_number: string;
@@ -815,6 +984,7 @@ async function handleApiRequest(
           min_wholesale_pairs: number;
           min_luxury_pieces: number;
           flash_sale_ends_at: string;
+          global_quantity_promo?: string | null;
         }>(),
         env.DB.prepare(
           `SELECT code, description, type, value, requires_vault, active
@@ -840,6 +1010,9 @@ async function handleApiRequest(
           flashSaleEndsAt:
             settingsRow?.flash_sale_ends_at ??
             new Date(Date.now() + 12 * 3600 * 1000).toISOString(),
+          globalQuantityPromo: sanitizeGlobalQuantityPromo(
+            parseJsonSafe(settingsRow?.global_quantity_promo)
+          ),
         },
         coupons: (couponsRes.results ?? []).map((c) => ({
           code: c.code,
@@ -860,6 +1033,7 @@ async function handleApiRequest(
         minWholesalePairs?: number;
         minLuxuryPieces?: number;
         flashSaleEndsAt?: string;
+        globalQuantityPromo?: unknown;
       };
       try {
         body = (await request.json()) as typeof body;
@@ -894,6 +1068,9 @@ async function handleApiRequest(
       const flashSaleEndsAt = Number.isNaN(parsedEnd.getTime())
         ? new Date(Date.now() + 12 * 3600 * 1000).toISOString()
         : parsedEnd.toISOString();
+      const globalQuantityPromo = sanitizeGlobalQuantityPromo(
+        body.globalQuantityPromo
+      );
 
       await env.DB.prepare(
         `UPDATE store_settings SET
@@ -903,6 +1080,7 @@ async function handleApiRequest(
           min_wholesale_pairs = ?,
           min_luxury_pieces = ?,
           flash_sale_ends_at = ?,
+          global_quantity_promo = ?,
           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
          WHERE id = 1`
       )
@@ -912,7 +1090,8 @@ async function handleApiRequest(
           whatsappE164,
           minWholesalePairs,
           minLuxuryPieces,
-          flashSaleEndsAt
+          flashSaleEndsAt,
+          globalQuantityPromo ? JSON.stringify(globalQuantityPromo) : null
         )
         .run();
 
@@ -924,6 +1103,7 @@ async function handleApiRequest(
           minWholesalePairs,
           minLuxuryPieces,
           flashSaleEndsAt,
+          globalQuantityPromo,
         },
       });
     }
@@ -1019,10 +1199,10 @@ async function handleApiRequest(
           `INSERT INTO products (
             id, title, brand, subtitle, category, universe,
             price, original_price, discount_percent,
-            badge_text, is_popular, stock_tag, sold_percent, shipping_tag,
+            badge_text, is_popular, quantity_promo, stock_tag, sold_percent, shipping_tag,
             rating, review_count, image_url, image_key, image_alt,
             fallback_icon, description, variants, placement, passport, active
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
           .bind(
             p.id,
@@ -1036,6 +1216,7 @@ async function handleApiRequest(
             p.discountPercent,
             p.badgeText,
             p.isPopular,
+            p.quantityPromo ? JSON.stringify(p.quantityPromo) : null,
             p.stockTag,
             p.soldPercent,
             p.shippingTag,
@@ -1178,7 +1359,7 @@ async function handleApiRequest(
           `UPDATE products SET
             title = ?, brand = ?, subtitle = ?, category = ?, universe = ?,
             price = ?, original_price = ?, discount_percent = ?,
-            badge_text = ?, is_popular = ?, stock_tag = ?, sold_percent = ?, shipping_tag = ?,
+            badge_text = ?, is_popular = ?, quantity_promo = ?, stock_tag = ?, sold_percent = ?, shipping_tag = ?,
             image_url = ?, image_key = ?, image_alt = ?, fallback_icon = ?,
             description = ?, variants = ?, placement = ?, passport = ?, active = ?,
             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
@@ -1195,6 +1376,7 @@ async function handleApiRequest(
             p.discountPercent,
             p.badgeText,
             p.isPopular,
+            p.quantityPromo ? JSON.stringify(p.quantityPromo) : null,
             p.stockTag,
             p.soldPercent,
             p.shippingTag,
@@ -1347,10 +1529,10 @@ async function handleApiRequest(
               `INSERT OR IGNORE INTO products (
                 id, title, brand, subtitle, category, universe,
                 price, original_price, discount_percent,
-                badge_text, is_popular, stock_tag, sold_percent, shipping_tag,
+                badge_text, is_popular, quantity_promo, stock_tag, sold_percent, shipping_tag,
                 rating, review_count, image_url, image_key, image_alt,
                 fallback_icon, description, variants, placement, passport, active
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
             ).bind(
               p.id,
               p.title,
@@ -1363,6 +1545,7 @@ async function handleApiRequest(
               p.discountPercent,
               p.badgeText,
               p.isPopular,
+              p.quantityPromo ? JSON.stringify(p.quantityPromo) : null,
               p.stockTag,
               p.soldPercent,
               p.shippingTag,
@@ -1390,10 +1573,10 @@ async function handleApiRequest(
               `INSERT INTO products (
                 id, title, brand, subtitle, category, universe,
                 price, original_price, discount_percent,
-                badge_text, is_popular, stock_tag, sold_percent, shipping_tag,
+                badge_text, is_popular, quantity_promo, stock_tag, sold_percent, shipping_tag,
                 rating, review_count, image_url, image_key, image_alt,
                 fallback_icon, description, variants, placement, passport, active
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
               ON CONFLICT(id) DO UPDATE SET
                 title = excluded.title,
                 brand = excluded.brand,
@@ -1405,6 +1588,7 @@ async function handleApiRequest(
                 discount_percent = excluded.discount_percent,
                 badge_text = CASE WHEN excluded.badge_text != '' THEN excluded.badge_text ELSE products.badge_text END,
                 is_popular = excluded.is_popular,
+                quantity_promo = COALESCE(excluded.quantity_promo, products.quantity_promo),
                 stock_tag = CASE WHEN excluded.stock_tag != '' THEN excluded.stock_tag ELSE products.stock_tag END,
                 shipping_tag = excluded.shipping_tag,
                 image_url = CASE WHEN excluded.image_url != '' THEN excluded.image_url ELSE products.image_url END,
@@ -1428,6 +1612,7 @@ async function handleApiRequest(
               p.discountPercent,
               p.badgeText,
               p.isPopular,
+              p.quantityPromo ? JSON.stringify(p.quantityPromo) : null,
               p.stockTag,
               p.soldPercent,
               p.shippingTag,

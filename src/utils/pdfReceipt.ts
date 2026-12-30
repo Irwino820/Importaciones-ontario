@@ -454,11 +454,19 @@ export function buildOrderPdfDoc(
     doc.setFontSize(8.2);
     doc.text(variantLines, colVariantX, rowTop + 4.5);
 
-    // Quantity
+    // Quantity (+ bonus gift pill if earned)
     doc.setTextColor(28, 27, 27);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9.5);
     doc.text(String(item.quantity), colQtyX, rowTop + 4.8, { align: 'center' });
+    if (item.giftQty && item.giftQty > 0) {
+      doc.setTextColor(22, 121, 74);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.2);
+      doc.text(`+${item.giftQty} regalo`, colQtyX, rowTop + 9.2, {
+        align: 'center',
+      });
+    }
 
     // Line Total + Unit Price Clarity
     doc.setFont('helvetica', 'bold');
@@ -487,7 +495,11 @@ export function buildOrderPdfDoc(
   y += 3;
 
   // Ensure summary section fits cleanly above footer
-  const summaryBoxHeight = order.discount > 0 ? 36 : 30;
+  const extraLines =
+    (order.discount > 0 ? 1 : 0) +
+    ((order.quantityDiscount ?? 0) > 0 ? 1 : 0) +
+    ((order.globalGiftQty ?? 0) > 0 ? 1 : 0);
+  const summaryBoxHeight = 30 + extraLines * 6;
   if (y + summaryBoxHeight > 264) {
     drawFooter(doc, margin, pageWidth, whatsappDisplay);
     doc.addPage();
@@ -539,6 +551,18 @@ export function buildOrderPdfDoc(
     align: 'right',
   });
 
+  if (order.quantityDiscount && order.quantityDiscount > 0) {
+    sy += 6;
+    doc.setTextColor(188, 0, 10);
+    doc.text('Desc. volumen:', summaryX + 4.5, sy);
+    doc.text(
+      `-${formatMXN(order.quantityDiscount)}`,
+      pageWidth - margin - 4.5,
+      sy,
+      { align: 'right' }
+    );
+  }
+
   if (order.discount > 0) {
     sy += 6;
     doc.setTextColor(188, 0, 10);
@@ -550,6 +574,20 @@ export function buildOrderPdfDoc(
     doc.text(`-${formatMXN(order.discount)}`, pageWidth - margin - 4.5, sy, {
       align: 'right',
     });
+  }
+
+  if (order.globalGiftQty && order.globalGiftQty > 0) {
+    sy += 6;
+    doc.setTextColor(22, 121, 74);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Regalo volumen:', summaryX + 4.5, sy);
+    doc.text(
+      `+${order.globalGiftQty} pza${order.globalGiftQty === 1 ? '' : 's'} gratis`,
+      pageWidth - margin - 4.5,
+      sy,
+      { align: 'right' }
+    );
+    doc.setFont('helvetica', 'normal');
   }
 
   sy += 5.5;
