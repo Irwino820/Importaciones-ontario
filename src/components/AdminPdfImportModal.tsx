@@ -30,6 +30,7 @@ interface AdminPdfImportModalProps {
 
 interface EditableRow extends ExtractedPdfProductDraft {
   selected: boolean;
+  isPopular: boolean;
   priceText: string;
   originalPriceText: string;
   variantsText: string;
@@ -250,6 +251,7 @@ export const AdminPdfImportModal: React.FC<AdminPdfImportModalProps> = ({
       const editable: EditableRow[] = extracted.drafts.map((d) => ({
         ...d,
         selected: true,
+        isPopular: false,
         priceText: d.price > 0 ? String(d.price) : '',
         originalPriceText: d.originalPrice ? String(d.originalPrice) : '',
         variantsText: d.variants.join(', '),
@@ -300,6 +302,7 @@ export const AdminPdfImportModal: React.FC<AdminPdfImportModalProps> = ({
       confidence: 'medium',
       rawSnippet: '',
       selected: true,
+      isPopular: false,
       priceText: defaultPriceText || '',
       originalPriceText: '',
       variantsText: defaultVariantsText,
@@ -465,7 +468,8 @@ export const AdminPdfImportModal: React.FC<AdminPdfImportModalProps> = ({
               ? origNum
               : undefined,
           badgeText: r.badgeText.trim(),
-          shippingTag: 'Envío 24h',
+          isPopular: r.isPopular,
+          shippingTag: '',
           image: uploaded?.url ?? '',
           imageKey: uploaded?.key ?? '',
           imageAlt: r.title.trim(),
@@ -1079,17 +1083,42 @@ export const AdminPdfImportModal: React.FC<AdminPdfImportModalProps> = ({
                                   </span>
                                 )}
                               </div>
-                              <button
-                                type="button"
-                                aria-label="Quitar fila"
-                                onClick={() => removeRow(row.tempId)}
-                                className="text-outline hover:text-error cursor-pointer"
-                              >
-                                <MaterialIcon
-                                  name="delete_outline"
-                                  className="text-[18px]"
-                                />
-                              </button>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  aria-pressed={row.isPopular}
+                                  onClick={() =>
+                                    updateRow(row.tempId, {
+                                      isPopular: !row.isPopular,
+                                    })
+                                  }
+                                  className={`px-2.5 py-1 rounded-full font-mono text-[10px] uppercase font-bold inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                                    row.isPopular
+                                      ? 'bg-primary text-on-primary'
+                                      : 'bg-surface-container-low text-on-surface-variant hover:text-primary ring-1 ring-on-surface/[0.08]'
+                                  }`}
+                                >
+                                  <MaterialIcon
+                                    name="local_fire_department"
+                                    filled={row.isPopular}
+                                    className={`text-[13px] ${
+                                      row.isPopular ? 'text-secondary-fixed' : ''
+                                    }`}
+                                  />
+                                  <span>Popular</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label="Quitar fila"
+                                  onClick={() => removeRow(row.tempId)}
+                                  className="text-outline hover:text-error cursor-pointer"
+                                >
+                                  <MaterialIcon
+                                    name="delete_outline"
+                                    className="text-[18px]"
+                                  />
+                                </button>
+                              </div>
                             </div>
 
                             <label className="sm:col-span-3 flex flex-col gap-0.5">

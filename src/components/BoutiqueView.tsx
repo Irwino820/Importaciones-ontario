@@ -6,6 +6,7 @@ import {
   buildOwnerWhatsAppLink,
 } from '../utils/vaultAccess';
 import { MaterialIcon } from './MaterialIcon';
+import { PopularBadge } from './PopularBadge';
 import { SafeImage } from './SafeImage';
 
 interface BoutiqueViewProps {
@@ -248,9 +249,9 @@ export const BoutiqueView: React.FC<BoutiqueViewProps> = ({
                       onClick={() => onInspectProduct(item)}
                       className="relative w-full aspect-[4/3] rounded-[14px] overflow-hidden bg-obsidian-elevated mb-4 block cursor-pointer"
                     >
-                      <span className="absolute top-3 left-3 z-10 px-2.5 py-1 rounded-full bg-obsidian/90 text-secondary-fixed font-mono text-[10px] uppercase font-semibold tracking-wider ring-1 ring-secondary-fixed/25">
-                        {item.badgeText ?? 'LUJO AUTENTICADO'}
-                      </span>
+                      {item.isPopular && (
+                        <PopularBadge isVault className="top-3 left-3" />
+                      )}
                       <SafeImage
                         src={item.image}
                         alt={item.imageAlt}
@@ -288,9 +289,6 @@ export const BoutiqueView: React.FC<BoutiqueViewProps> = ({
                       <div className="tabular-nums">
                         <span className="font-mono text-[20px] font-bold text-secondary-fixed block">
                           {formatMXN(item.price)}
-                        </span>
-                        <span className="block text-[11px] text-surface-variant/65">
-                          {item.shippingTag}
                         </span>
                       </div>
 

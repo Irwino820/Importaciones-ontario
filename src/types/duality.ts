@@ -23,6 +23,7 @@ export interface Product {
   originalPrice?: number;
   discountPercent?: number;
   badgeText?: string;
+  isPopular?: boolean;
   stockTag?: string;
   soldPercent?: number;
   shippingTag?: string;

@@ -10,6 +10,7 @@ import {
 import { formatMXN } from '../utils/commerce';
 import { buildOwnerWhatsAppLink } from '../utils/vaultAccess';
 import { MaterialIcon } from './MaterialIcon';
+import { PopularBadge } from './PopularBadge';
 import { SafeImage } from './SafeImage';
 
 interface HomeDualHubProps {
@@ -556,12 +557,8 @@ export const HomeDualHub: React.FC<HomeDualHubProps> = ({
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-obsidian/90 via-obsidian/20 to-transparent" />
-                      {featuredFootwear.badgeText && (
-                        <div className="absolute top-3 left-3 flex items-center gap-2">
-                          <span className="px-2.5 py-1 rounded-full bg-obsidian/85 text-secondary-fixed font-mono text-[10px] font-semibold tracking-wider ring-1 ring-white/15">
-                            {featuredFootwear.badgeText}
-                          </span>
-                        </div>
+                      {featuredFootwear.isPopular && (
+                        <PopularBadge className="top-3 left-3" />
                       )}
                       <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-3">
                         <div>
@@ -569,8 +566,7 @@ export const HomeDualHub: React.FC<HomeDualHubProps> = ({
                             {featuredFootwear.title}
                           </p>
                           <p className="font-mono text-[11px] text-surface-variant/80">
-                            {featuredFootwear.shippingTag ??
-                              `Mínimo ${settings.minWholesalePairs} pares surtidos`}
+                            Mínimo {settings.minWholesalePairs} pares surtidos
                           </p>
                         </div>
                         <span className="px-3 py-1.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-mono text-[12px] font-bold shrink-0 tabular-nums">
@@ -686,10 +682,8 @@ export const HomeDualHub: React.FC<HomeDualHubProps> = ({
                       onClick={() => onInspectProduct(item)}
                       className="relative w-full aspect-[4/3] rounded-[14px] overflow-hidden bg-surface-container mb-4 cursor-pointer text-left block"
                     >
-                      {item.badgeText && (
-                        <span className="absolute top-3 left-3 z-10 px-2.5 py-1 rounded-full bg-obsidian/92 text-inverse-on-surface font-mono text-[10px] font-semibold tracking-wider shadow-xs">
-                          {item.badgeText}
-                        </span>
+                      {item.isPopular && (
+                        <PopularBadge className="top-3 left-3" />
                       )}
                       {item.stockTag && (
                         <span
@@ -942,19 +936,12 @@ export const HomeDualHub: React.FC<HomeDualHubProps> = ({
                         className="group bg-surface-container-low/80 hover:bg-surface-container rounded-[18px] p-4 flex gap-4 items-center ring-1 ring-on-surface/[0.06] text-left transition-editorial cursor-pointer"
                       >
                         <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-xl overflow-hidden bg-surface-container shrink-0">
-                          <span
-                            className={`absolute top-1.5 ${
-                              idx === 0 ? 'left-1.5' : 'right-1.5'
-                            } px-2 py-0.5 rounded-md font-mono text-[9px] uppercase font-semibold z-10 ${
-                              comboProduct.universe === 'vault'
-                                ? 'bg-obsidian text-secondary-fixed'
-                                : 'bg-obsidian/85 text-inverse-on-surface'
-                            }`}
-                          >
-                            {comboProduct.universe === 'vault'
-                              ? comboProduct.brand
-                              : comboProduct.category}
-                          </span>
+                          {comboProduct.isPopular && (
+                            <PopularBadge
+                              isVault={comboProduct.universe === 'vault'}
+                              className="top-1.5 left-1.5 !px-1.5 !py-0.5 !text-[8.5px]"
+                            />
+                          )}
                           <SafeImage
                             src={comboProduct.image}
                             alt={comboProduct.imageAlt}
@@ -1128,7 +1115,6 @@ export const HomeDualHub: React.FC<HomeDualHubProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {visibleDiscoveryProducts.map((item, idx) => {
               const isVault = item.universe === 'vault';
-              const pillLabel = isVault ? item.brand : item.badgeText;
               return (
                 <motion.article
                   key={item.id}
@@ -1149,17 +1135,7 @@ export const HomeDualHub: React.FC<HomeDualHubProps> = ({
                         onClick={() => onInspectProduct(item)}
                         className="relative w-full aspect-[4/3] rounded-[13px] overflow-hidden bg-surface-container mb-3.5 block cursor-pointer text-left"
                       >
-                        {pillLabel && (
-                          <span
-                            className={`absolute top-2.5 left-2.5 z-10 px-2.5 py-0.5 rounded-full font-mono text-[9.5px] font-semibold uppercase ${
-                              isVault
-                                ? 'bg-obsidian/90 text-secondary-fixed tracking-wider'
-                                : 'bg-obsidian/85 text-inverse-on-surface'
-                            }`}
-                          >
-                            {pillLabel}
-                          </span>
-                        )}
+                        {item.isPopular && <PopularBadge isVault={isVault} />}
                         <SafeImage
                           src={item.image}
                           alt={item.imageAlt}

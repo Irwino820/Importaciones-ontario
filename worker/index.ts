@@ -33,6 +33,7 @@ interface ProductRow {
   original_price: number | null;
   discount_percent: number | null;
   badge_text: string;
+  is_popular?: number;
   stock_tag: string;
   sold_percent: number | null;
   shipping_tag: string;
@@ -62,6 +63,7 @@ interface ProductInput {
   originalPrice?: number | null;
   discountPercent?: number | null;
   badgeText?: string;
+  isPopular?: boolean;
   stockTag?: string;
   soldPercent?: number | null;
   shippingTag?: string;
@@ -224,6 +226,7 @@ function mapProductRow(row: ProductRow) {
     ...(row.original_price != null ? { originalPrice: Number(row.original_price) } : {}),
     ...(row.discount_percent != null ? { discountPercent: Number(row.discount_percent) } : {}),
     ...(row.badge_text ? { badgeText: row.badge_text } : {}),
+    isPopular: row.is_popular === 1,
     ...(row.stock_tag ? { stockTag: row.stock_tag } : {}),
     ...(row.sold_percent != null ? { soldPercent: Number(row.sold_percent) } : {}),
     ...(row.shipping_tag ? { shippingTag: row.shipping_tag } : {}),
@@ -270,9 +273,10 @@ async function ensureSchemaAndSingleOwner(env: Env): Promise<void> {
         original_price REAL CHECK (original_price IS NULL OR original_price >= 0),
         discount_percent INTEGER CHECK (discount_percent IS NULL OR (discount_percent >= 0 AND discount_percent <= 99)),
         badge_text TEXT NOT NULL DEFAULT '',
+        is_popular INTEGER NOT NULL DEFAULT 0 CHECK (is_popular IN (0, 1)),
         stock_tag TEXT NOT NULL DEFAULT '',
         sold_percent INTEGER CHECK (sold_percent IS NULL OR (sold_percent >= 0 AND sold_percent <= 100)),
-        shipping_tag TEXT NOT NULL DEFAULT 'Envío 24h',
+        shipping_tag TEXT NOT NULL DEFAULT '',
         rating REAL NOT NULL DEFAULT 4.9,
         review_count INTEGER NOT NULL DEFAULT 12,
         image_url TEXT NOT NULL,
@@ -325,6 +329,15 @@ async function ensureSchemaAndSingleOwner(env: Env): Promise<void> {
         ('LUJOVIP', 'Cortesía exclusiva en marcas de lujo de El Vault', 'percent-vault', 5, 1, 1)`
     ),
   ]);
+
+  // Idempotently ensure is_popular column exists on older D1 databases
+  const cols = await env.DB.prepare(`PRAGMA table_info(products)`).all<{ name: string }>();
+  const hasPopularCol = (cols.results ?? []).some((c) => c.name === 'is_popular');
+  if (!hasPopularCol) {
+    await env.DB.prepare(
+      `ALTER TABLE products ADD COLUMN is_popular INTEGER NOT NULL DEFAULT 0 CHECK (is_popular IN (0, 1))`
+    ).run();
+  }
 
   const existing = await env.DB.prepare(
     `SELECT id FROM admin_users LIMIT 1`
@@ -470,12 +483,13 @@ function normalizeProductInput(
       originalPrice,
       discountPercent: computeDiscountPercent(price, originalPrice),
       badgeText: (input.badgeText ?? '').trim(),
+      isPopular: input.isPopular === true ? 1 : 0,
       stockTag: (input.stockTag ?? '').trim(),
       soldPercent:
         input.soldPercent != null && Number.isFinite(Number(input.soldPercent))
           ? Number(input.soldPercent)
           : null,
-      shippingTag: (input.shippingTag ?? '').trim() || 'Envío 24h',
+      shippingTag: (input.shippingTag ?? '').trim(),
       rating:
         input.rating != null && Number(input.rating) > 0
           ? Number(input.rating)
@@ -1005,10 +1019,10 @@ async function handleApiRequest(
           `INSERT INTO products (
             id, title, brand, subtitle, category, universe,
             price, original_price, discount_percent,
-            badge_text, stock_tag, sold_percent, shipping_tag,
+            badge_text, is_popular, stock_tag, sold_percent, shipping_tag,
             rating, review_count, image_url, image_key, image_alt,
             fallback_icon, description, variants, placement, passport, active
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
           .bind(
             p.id,
@@ -1021,6 +1035,7 @@ async function handleApiRequest(
             p.originalPrice,
             p.discountPercent,
             p.badgeText,
+            p.isPopular,
             p.stockTag,
             p.soldPercent,
             p.shippingTag,
@@ -1106,6 +1121,40 @@ async function handleApiRequest(
       return jsonResponse({ product: updated ? mapProductRow(updated) : null });
     }
 
+    // Quick popular badge toggle: PATCH /api/admin/products/:id/popular
+    const popularMatch = path.match(/^\/api\/admin\/products\/([^/]+)\/popular$/);
+    if (method === 'PATCH' && popularMatch) {
+      const id = decodeURIComponent(popularMatch[1]);
+      let body: { isPopular?: boolean };
+      try {
+        body = (await request.json()) as { isPopular?: boolean };
+      } catch {
+        return errorResponse(400, 'Datos inválidos.');
+      }
+
+      const nextPopular = body.isPopular === true ? 1 : 0;
+      const res = await env.DB.prepare(
+        `UPDATE products SET
+          is_popular = ?,
+          updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         WHERE id = ?`
+      )
+        .bind(nextPopular, id)
+        .run();
+
+      if (!res.meta.changes) {
+        return errorResponse(404, 'Producto no encontrado.');
+      }
+
+      const updated = await env.DB.prepare(
+        `SELECT * FROM products WHERE id = ? LIMIT 1`
+      )
+        .bind(id)
+        .first<ProductRow>();
+
+      return jsonResponse({ product: updated ? mapProductRow(updated) : null });
+    }
+
     // Full update / Delete: /api/admin/products/:id
     const itemMatch = path.match(/^\/api\/admin\/products\/([^/]+)$/);
     if (itemMatch) {
@@ -1129,7 +1178,7 @@ async function handleApiRequest(
           `UPDATE products SET
             title = ?, brand = ?, subtitle = ?, category = ?, universe = ?,
             price = ?, original_price = ?, discount_percent = ?,
-            badge_text = ?, stock_tag = ?, sold_percent = ?, shipping_tag = ?,
+            badge_text = ?, is_popular = ?, stock_tag = ?, sold_percent = ?, shipping_tag = ?,
             image_url = ?, image_key = ?, image_alt = ?, fallback_icon = ?,
             description = ?, variants = ?, placement = ?, passport = ?, active = ?,
             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
@@ -1145,6 +1194,7 @@ async function handleApiRequest(
             p.originalPrice,
             p.discountPercent,
             p.badgeText,
+            p.isPopular,
             p.stockTag,
             p.soldPercent,
             p.shippingTag,
@@ -1297,10 +1347,10 @@ async function handleApiRequest(
               `INSERT OR IGNORE INTO products (
                 id, title, brand, subtitle, category, universe,
                 price, original_price, discount_percent,
-                badge_text, stock_tag, sold_percent, shipping_tag,
+                badge_text, is_popular, stock_tag, sold_percent, shipping_tag,
                 rating, review_count, image_url, image_key, image_alt,
                 fallback_icon, description, variants, placement, passport, active
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
             ).bind(
               p.id,
               p.title,
@@ -1312,6 +1362,7 @@ async function handleApiRequest(
               p.originalPrice,
               p.discountPercent,
               p.badgeText,
+              p.isPopular,
               p.stockTag,
               p.soldPercent,
               p.shippingTag,
@@ -1339,10 +1390,10 @@ async function handleApiRequest(
               `INSERT INTO products (
                 id, title, brand, subtitle, category, universe,
                 price, original_price, discount_percent,
-                badge_text, stock_tag, sold_percent, shipping_tag,
+                badge_text, is_popular, stock_tag, sold_percent, shipping_tag,
                 rating, review_count, image_url, image_key, image_alt,
                 fallback_icon, description, variants, placement, passport, active
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
               ON CONFLICT(id) DO UPDATE SET
                 title = excluded.title,
                 brand = excluded.brand,
@@ -1353,6 +1404,7 @@ async function handleApiRequest(
                 original_price = excluded.original_price,
                 discount_percent = excluded.discount_percent,
                 badge_text = CASE WHEN excluded.badge_text != '' THEN excluded.badge_text ELSE products.badge_text END,
+                is_popular = excluded.is_popular,
                 stock_tag = CASE WHEN excluded.stock_tag != '' THEN excluded.stock_tag ELSE products.stock_tag END,
                 shipping_tag = excluded.shipping_tag,
                 image_url = CASE WHEN excluded.image_url != '' THEN excluded.image_url ELSE products.image_url END,
@@ -1375,6 +1427,7 @@ async function handleApiRequest(
               p.originalPrice,
               p.discountPercent,
               p.badgeText,
+              p.isPopular,
               p.stockTag,
               p.soldPercent,
               p.shippingTag,

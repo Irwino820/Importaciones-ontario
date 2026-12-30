@@ -4,6 +4,7 @@ import { Product, StoreSettings } from '../types/duality';
 import { formatMXN } from '../utils/commerce';
 import { buildOwnerWhatsAppLink } from '../utils/vaultAccess';
 import { MaterialIcon } from './MaterialIcon';
+import { PopularBadge } from './PopularBadge';
 import { SafeImage } from './SafeImage';
 
 interface ProductModalProps {
@@ -100,16 +101,8 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
               {/* Imagen */}
               <div className="md:col-span-6 relative min-h-[270px] md:min-h-[460px] bg-surface-container">
-                {product.badgeText && (
-                  <span
-                    className={`absolute top-4 left-4 z-10 px-3 py-1 rounded-full font-mono text-[10.5px] uppercase font-semibold ${
-                      isVault
-                        ? 'bg-obsidian/90 text-secondary-fixed tracking-wider ring-1 ring-secondary-fixed/25'
-                        : 'bg-obsidian/85 text-inverse-on-surface'
-                    }`}
-                  >
-                    {product.badgeText}
-                  </span>
+                {product.isPopular && (
+                  <PopularBadge isVault={isVault} className="top-4 left-4" />
                 )}
                 <SafeImage
                   src={product.image}

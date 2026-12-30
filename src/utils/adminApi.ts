@@ -278,6 +278,31 @@ export async function updateAdminProductPrice(
   return data.product;
 }
 
+export async function updateAdminProductPopular(
+  id: string,
+  isPopular: boolean
+): Promise<AdminProduct> {
+  const res = await fetch(
+    apiUrl(`/api/admin/products/${encodeURIComponent(id)}/popular`),
+    {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isPopular }),
+    }
+  );
+  if (!res.ok) {
+    throw new Error(
+      await parseErrorMessage(
+        res,
+        'No se pudo actualizar el estado Popular del artículo.'
+      )
+    );
+  }
+  const data = (await res.json()) as { product: AdminProduct };
+  return data.product;
+}
+
 export async function deleteAdminProduct(id: string): Promise<void> {
   const res = await fetch(apiUrl(`/api/admin/products/${encodeURIComponent(id)}`), {
     method: 'DELETE',

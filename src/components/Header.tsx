@@ -160,40 +160,8 @@ export const Header: React.FC<HeaderProps> = ({
       tab: 'explorar',
       presetUniverse: hasVaultAccess ? 'all' : 'floor',
       presetCategory: 'Todas',
-      active: activeTab === 'explorar' && activeCategory === 'Todas',
+      active: activeTab === 'explorar',
     },
-    ...(stats.footwearCount > 0
-      ? [
-          {
-            id: 'tenis',
-            label:
-              stats.footwearMinPrice > 0
-                ? `Tenis $${stats.footwearMinPrice}`
-                : 'Calzado',
-            tab: 'explorar' as NavTab,
-            presetUniverse: 'floor' as const,
-            presetCategory: stats.footwearCategory,
-            badge: String(stats.footwearCount),
-            active:
-              activeTab === 'explorar' &&
-              activeCategory === stats.footwearCategory,
-          },
-        ]
-      : []),
-    ...(stats.apparelCount > 0
-      ? [
-          {
-            id: 'ropa',
-            label: hasVaultAccess ? 'Ropa' : 'Ropa Urbana',
-            tab: 'explorar' as NavTab,
-            presetUniverse: 'floor' as const,
-            presetCategory: stats.apparelCategory ?? 'Ropa',
-            active:
-              activeTab === 'explorar' &&
-              activeCategory === (stats.apparelCategory ?? 'Ropa'),
-          },
-        ]
-      : []),
     ...(hasVaultAccess
       ? [
           {

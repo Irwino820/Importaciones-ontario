@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Product, StorefrontStats, Universe } from '../types/duality';
 import { SortOption, filterCatalog, formatMXN } from '../utils/commerce';
 import { MaterialIcon } from './MaterialIcon';
+import { PopularBadge } from './PopularBadge';
 import { SafeImage } from './SafeImage';
 
 interface ExploreViewProps {
@@ -332,17 +333,7 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                 <div className="h-full rounded-[18px] bg-surface-container-lowest p-3.5 flex flex-col justify-between">
                   <div>
                     <div className="relative w-full aspect-[4/3] rounded-[13px] overflow-hidden bg-surface-container mb-3.5">
-                      {item.badgeText && (
-                        <span
-                          className={`absolute top-2.5 left-2.5 z-10 px-2.5 py-0.5 rounded-full font-mono text-[9.5px] font-semibold uppercase ${
-                            isVault
-                              ? 'bg-obsidian/90 text-secondary-fixed tracking-wider'
-                              : 'bg-obsidian/85 text-inverse-on-surface'
-                          }`}
-                        >
-                          {isVault ? item.brand : item.badgeText}
-                        </span>
-                      )}
+                      {item.isPopular && <PopularBadge isVault={isVault} />}
                       <button
                         type="button"
                         aria-label={
@@ -383,8 +374,6 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                       <span className="font-mono uppercase font-medium truncate">
                         {isVault ? item.brand : item.category}
                       </span>
-                      <span aria-hidden="true">·</span>
-                      <span className="truncate">{item.shippingTag}</span>
                     </div>
 
                     <button

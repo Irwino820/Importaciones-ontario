@@ -23,6 +23,7 @@ import {
   seedInitialCatalog,
   updateAdminCoupon,
   updateAdminProduct,
+  updateAdminProductPopular,
   updateAdminProductPrice,
   updateAdminSettings,
   uploadProductImageToR2,
@@ -48,6 +49,7 @@ interface ProductFormState {
   price: string;
   originalPrice: string;
   badgeText: string;
+  isPopular: boolean;
   stockTag: string;
   shippingTag: string;
   image: string;
@@ -69,8 +71,9 @@ const EMPTY_FORM: ProductFormState = {
   price: '250',
   originalPrice: '590',
   badgeText: '',
+  isPopular: false,
   stockTag: '',
-  shippingTag: 'Envío 24h',
+  shippingTag: '',
   image: '',
   imageKey: '',
   imageAlt: '',
@@ -128,6 +131,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     Record<string, { price: string; originalPrice: string }>
   >({});
   const [savingPriceId, setSavingPriceId] = useState<string | null>(null);
+  const [togglingPopularId, setTogglingPopularId] = useState<string | null>(null);
+  const [onlyPopularFilter, setOnlyPopularFilter] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
 
@@ -295,12 +300,13 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     const q = search.trim().toLowerCase();
     return products.filter((p) => {
       if (universeFilter !== 'all' && p.universe !== universeFilter) return false;
+      if (onlyPopularFilter && !p.isPopular) return false;
       if (!q) return true;
       return `${p.id} ${p.title} ${p.brand} ${p.category} ${p.badgeText ?? ''}`
         .toLowerCase()
         .includes(q);
     });
-  }, [products, search, universeFilter]);
+  }, [products, search, universeFilter, onlyPopularFilter]);
 
   const existingCategories = useMemo(
     () =>
@@ -346,8 +352,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       price: String(item.price),
       originalPrice: item.originalPrice ? String(item.originalPrice) : '',
       badgeText: item.badgeText ?? '',
+      isPopular: Boolean(item.isPopular),
       stockTag: item.stockTag ?? '',
-      shippingTag: item.shippingTag ?? 'Envío 24h',
+      shippingTag: item.shippingTag ?? '',
       image: item.image,
       imageKey: item.imageKey ?? '',
       imageAlt: item.imageAlt,
@@ -422,8 +429,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           ? originalNum
           : undefined,
       badgeText: form.badgeText.trim(),
+      isPopular: form.isPopular,
       stockTag: form.stockTag.trim(),
-      shippingTag: form.shippingTag.trim() || 'Envío 24h',
+      shippingTag: form.shippingTag.trim(),
       image: form.image.trim(),
       imageKey: form.imageKey.trim(),
       imageAlt: form.imageAlt.trim() || form.title.trim(),
@@ -509,6 +517,32 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       );
     } finally {
       setSavingPriceId(null);
+    }
+  };
+
+  const handleTogglePopular = async (item: AdminProduct) => {
+    const nextPopular = !item.isPopular;
+    setTogglingPopularId(item.id);
+    setError(null);
+    try {
+      const updated = await updateAdminProductPopular(item.id, nextPopular);
+      setProducts((prev) =>
+        prev.map((p) => (p.id === updated.id ? updated : p))
+      );
+      flashStatus(
+        updated.isPopular
+          ? `Insignia Popular activada: ${updated.title}`
+          : `Insignia Popular desactivada: ${updated.title}`
+      );
+      onCatalogMutated();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo cambiar el estado Popular.'
+      );
+    } finally {
+      setTogglingPopularId(null);
     }
   };
 
@@ -1062,6 +1096,28 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 </button>
               ))}
             </div>
+
+            <button
+              type="button"
+              aria-pressed={onlyPopularFilter}
+              onClick={() => setOnlyPopularFilter((prev) => !prev)}
+              className={`px-3.5 py-2 rounded-full font-label-sm uppercase inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                onlyPopularFilter
+                  ? 'bg-primary text-on-primary shadow-xs'
+                  : 'bg-surface-container-lowest ring-1 ring-on-surface/[0.1] text-on-surface-variant hover:text-primary'
+              }`}
+            >
+              <MaterialIcon
+                name="local_fire_department"
+                filled={onlyPopularFilter}
+                className={`text-[15px] ${
+                  onlyPopularFilter ? 'text-secondary-fixed' : ''
+                }`}
+              />
+              <span>
+                Populares ({products.filter((p) => p.isPopular).length})
+              </span>
+            </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -1217,6 +1273,32 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       </div>
 
                       <div className="flex items-center gap-1.5 self-end">
+                        <button
+                          type="button"
+                          aria-pressed={Boolean(item.isPopular)}
+                          disabled={togglingPopularId === item.id}
+                          onClick={() => handleTogglePopular(item)}
+                          title={
+                            item.isPopular
+                              ? 'Quitar insignia Popular'
+                              : 'Activar insignia Popular'
+                          }
+                          className={`px-3 py-2 rounded-full font-label-sm uppercase font-bold inline-flex items-center gap-1 transition-editorial cursor-pointer disabled:opacity-60 ${
+                            item.isPopular
+                              ? 'bg-primary text-on-primary shadow-xs'
+                              : 'bg-surface-container-low text-on-surface-variant hover:text-primary ring-1 ring-on-surface/[0.08]'
+                          }`}
+                        >
+                          <MaterialIcon
+                            name="local_fire_department"
+                            filled={Boolean(item.isPopular)}
+                            className={`text-[15px] ${
+                              item.isPopular ? 'text-secondary-fixed' : ''
+                            }`}
+                          />
+                          <span>Popular</span>
+                        </button>
+
                         <button
                           type="button"
                           disabled={!priceChanged || savingPriceId === item.id}
@@ -1542,6 +1624,58 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       placeholder="Describe materiales, tallas disponibles y condiciones..."
                       className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-lowest ring-1 ring-on-surface/[0.1] text-[13.5px] focus:outline-none focus:ring-primary resize-none"
                     />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={form.isPopular}
+                      onClick={() =>
+                        setForm((prev) => ({
+                          ...prev,
+                          isPopular: !prev.isPopular,
+                        }))
+                      }
+                      className={`w-full px-4 py-3 rounded-2xl ring-1 flex items-center justify-between gap-3 transition-colors cursor-pointer ${
+                        form.isPopular
+                          ? 'bg-primary/10 ring-primary/35 text-on-surface'
+                          : 'bg-surface-container-low ring-on-surface/[0.08] text-on-surface-variant'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5 text-left">
+                        <span
+                          className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+                            form.isPopular
+                              ? 'bg-primary text-secondary-fixed'
+                              : 'bg-surface-container-high text-outline'
+                          }`}
+                        >
+                          <MaterialIcon
+                            name="local_fire_department"
+                            filled={form.isPopular}
+                            className="text-[19px]"
+                          />
+                        </span>
+                        <span>
+                          <span className="font-label-md text-on-surface block">
+                            Insignia Popular en imagen
+                          </span>
+                          <span className="font-body-sm text-outline block">
+                            Muestra el banner “Popular” con fuego en la esquina superior izquierda
+                          </span>
+                        </span>
+                      </span>
+                      <span
+                        className={`px-3 py-1 rounded-full font-mono text-[10.5px] uppercase font-bold shrink-0 ${
+                          form.isPopular
+                            ? 'bg-primary text-on-primary'
+                            : 'bg-surface-container-high text-outline'
+                        }`}
+                      >
+                        {form.isPopular ? 'Activo' : 'Inactivo'}
+                      </span>
+                    </button>
                   </div>
 
                   <div className="sm:col-span-2">
